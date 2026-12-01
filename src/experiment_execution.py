@@ -17,6 +17,7 @@ from experiment_runner import allocate_run
 from paired_manifest import create as create_paired_manifest
 from sarif import normalize, write as write_findings
 from scan import run as scan_source
+from score_artifacts import write_score_artifacts
 from stability import compare_deterministic_repetitions
 from triage import run_paired
 from triage_stability import aggregate_triage_runs
@@ -219,7 +220,8 @@ def _execute_sources(
                 triage_dir = root / f"{variant}-{index}"
                 run_paired(first["findings_path"], first["contexts_path"], prompt_path,
                            inference_config_path, triage_dir, variant,
-                           paired_manifest_path=paired_path, retrieval_contract_paths=contracts)
+                           paired_manifest_path=paired_path, retrieval_contract_paths=contracts,
+                           cohort_source_key=f"{slug}/{role}" if variant == "C" and dataset == "cwe-bench" else None)
                 variant_runs.append(triage_dir)
             aggregate_dir = root / f"{variant}-aggregate"
             stability[variant] = aggregate_triage_runs(variant_runs, aggregate_dir)
@@ -276,6 +278,7 @@ def _report(run: Path, manifest: dict[str, object], collected: dict[str, dict[st
         report_dir = run / "reports" / dataset
         report_dir.mkdir(parents=True)
         (report_dir / "metrics.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+        score_artifacts = write_score_artifacts(report_dir, dataset, results, {"B": data["B"], "C": data["C"]})
         run_rows = []
         finding_rows = []
         unit_rows = []
@@ -333,6 +336,7 @@ def _report(run: Path, manifest: dict[str, object], collected: dict[str, dict[st
         report_paths[dataset] = {
             name: {"path": str(report_dir / filename), "sha256": sha256(report_dir / filename)}
             for name, filename in (("metrics", "metrics.json"), ("runs_csv", "runs.csv"),
-                                   ("findings_csv", "findings.csv"), ("units_csv", "units.csv"))
+                                   ("findings_csv", "findings.csv"), ("units_csv", "units.csv"),
+                                   *((filename, filename) for filename in score_artifacts))
         }
     return report_paths

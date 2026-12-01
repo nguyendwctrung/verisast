@@ -1,0 +1,92 @@
+{
+  "decision": "OD-002",
+  "dataset": "cwe-bench",
+  "mode": "partial",
+  "basis": "D-015",
+  "purpose": "Four-pair technical execution only. Project-wide cohort admission remains open.",
+  "inputs": {
+    "manifest": {
+      "path": "../partial.json",
+      "sha256": "8705c18fa5e9704e72c12e92e5241f97931001a947a0c572e85e60aab2c4c77d"
+    },
+    "reviewed_units": {
+      "path": "../../cwe-bench-development-v1/reviewed-units.json",
+      "sha256": "c64e122a21278580b51f4822ff4d1ff91749adcd8b154bba9efe1dc2b9355dcd"
+    },
+    "feasibility": {
+      "path": "../../../artifacts/cohort/partial-cwe-feasibility-20261130T094955072535Z/feasibility.json",
+      "sha256": "dc67537598e8cbe89eba2b400b5cba570628d195584c04873c29105e7d6d78eb"
+    },
+    "retrieval_contracts": {
+      "path": "../../variant-contracts/cwe-bench-partial-v4.json",
+      "sha256": "c31b8df9b54c3c2757839fbf30f4ced4e623fb5df3ce7a3c3a1d4e3d8301e567"
+    }
+  },
+  "contracts": {
+    "22": {
+      "path": "../../variant-contracts/variant-c-retrieval-bundle-v4-cwe-22.json",
+      "sha256": "fc842c072fb47f3c0acf3f808742ca761d22ac465058ab32d5e42d35d4c30011"
+    },
+    "78": {
+      "path": "../../variant-contracts/variant-c-retrieval-bundle-v4-cwe-78.json",
+      "sha256": "1ebb17351d543e11d14ecbd9a859e55a5419ec62fc666d5523694753aba12d83"
+    },
+    "79": {
+      "path": "../../variant-contracts/variant-c-retrieval-bundle-v4-cwe-79.json",
+      "sha256": "24f3c5737a9c07119fdb4ec29c97624c84093c1f2142b6ddc12a6bf4765fdfbc"
+    },
+    "94": {
+      "path": "../../variant-contracts/variant-c-retrieval-bundle-v4-cwe-94.json",
+      "sha256": "3a1a82eb72161059e5df69087310409e98345987abdd7dbfd427f7b24c866db3"
+    }
+  },
+  "revisions": {
+    "codehaus-plexus__plexus-utils_CVE-2022-4244_3.0.23/buggy": "6176f91bb843eecddac857591ed20bda38e01470",
+    "codehaus-plexus__plexus-utils_CVE-2022-4244_3.0.23/fixed": "33a2853df8185b4519b1b8bfae284f03392618ef",
+    "apache__activemq_CVE-2014-3576_5.10.1/buggy": "8938d14d434447193b02ba635606aa0fb7a80353",
+    "apache__activemq_CVE-2014-3576_5.10.1/fixed": "f07e6a53216f9388185ac2b39f366f3bfd6a8a55",
+    "OWASP__json-sanitizer_CVE-2020-13973_1.2.0/buggy": "bb41f80ad575cb90ea6535976d7c17accb4b4c87",
+    "OWASP__json-sanitizer_CVE-2020-13973_1.2.0/fixed": "f3512bab078af3f5c533dacc2d410add8c0c1124",
+    "asf__commons-text_CVE-2022-42889_1.9/buggy": "cb85bed468e99d34b88d0c81fe20eb3b1615660e",
+    "asf__commons-text_CVE-2022-42889_1.9/fixed": "b9b40b903e2d1f9935039803c9852439576780ea"
+  },
+  "matching_interval_count": 30,
+  "matching_review": {
+    "path": "../../cwe-bench-development-v1/matching-draft.json",
+    "sha256": "8b139c1d852583f21a35c2fc8ed92f265c45cb5d31c5a4bce2b602764ecbf8c8"
+  },
+  "excluded_rows": [
+    {
+      "slug": "OWASP__json-sanitizer_CVE-2020-13973_1.2.0",
+      "path": "src/test/java/com/google/json/JsonSanitizerTest.java",
+      "class": "JsonSanitizerTest",
+      "method": "testIssue13",
+      "signature": "void testIssue13()",
+      "status": "pending_review"
+    },
+    {
+      "slug": "asf__commons-text_CVE-2022-42889_1.9",
+      "path": "src/main/java/org/apache/commons/text/StringSubstitutor.java",
+      "class": "StringSubstitutor",
+      "method": "",
+      "signature": "",
+      "status": "pending_review"
+    },
+    {
+      "slug": "asf__commons-text_CVE-2022-42889_1.9",
+      "path": "src/main/java/org/apache/commons/text/lookup/InterpolatorStringLookup.java",
+      "class": "InterpolatorStringLookup",
+      "method": "toKey",
+      "signature": "String toKey(String)",
+      "status": "pending_review"
+    },
+    {
+      "slug": "asf__commons-text_CVE-2022-42889_1.9",
+      "path": "src/main/java/org/apache/commons/text/lookup/StringLookupFactory.java",
+      "class": "StringLookupFactory",
+      "method": "toMap",
+      "signature": "Map toMap(Map)",
+      "status": "pending_review"
+    }
+  ]
+}

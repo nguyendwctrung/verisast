@@ -1,0 +1,248 @@
+[
+  {
+    "target_id": "codehaus-plexus__plexus-utils_CVE-2022-4244_3.0.23/buggy",
+    "cve_id": "CVE-2022-4244",
+    "cwe": 22,
+    "revision_role": "buggy",
+    "path_prefixes": [
+      "src/main/java/org/codehaus/plexus/util/Expand.java"
+    ],
+    "symbol_ranges": [
+      {
+        "path": "src/main/java/org/codehaus/plexus/util/Expand.java",
+        "start": 145,
+        "end": 211
+      }
+    ]
+  },
+  {
+    "target_id": "codehaus-plexus__plexus-utils_CVE-2022-4244_3.0.23/fixed",
+    "cve_id": "CVE-2022-4244",
+    "cwe": 22,
+    "revision_role": "fixed",
+    "path_prefixes": [
+      "src/main/java/org/codehaus/plexus/util/Expand.java"
+    ],
+    "symbol_ranges": [
+      {
+        "path": "src/main/java/org/codehaus/plexus/util/Expand.java",
+        "start": 134,
+        "end": 188
+      }
+    ]
+  },
+  {
+    "target_id": "apache__activemq_CVE-2014-3576_5.10.1/buggy",
+    "cve_id": "CVE-2014-3576",
+    "cwe": 78,
+    "revision_role": "buggy",
+    "path_prefixes": [
+      "activemq-broker/src/main/java/org/apache/activemq/broker/TransportConnection.java"
+    ],
+    "symbol_ranges": [
+      {
+        "path": "activemq-broker/src/main/java/org/apache/activemq/broker/TransportConnection.java",
+        "start": 1535,
+        "end": 1542
+      }
+    ]
+  },
+  {
+    "target_id": "apache__activemq_CVE-2014-3576_5.10.1/fixed",
+    "cve_id": "CVE-2014-3576",
+    "cwe": 78,
+    "revision_role": "fixed",
+    "path_prefixes": [
+      "activemq-broker/src/main/java/org/apache/activemq/broker/TransportConnection.java"
+    ],
+    "symbol_ranges": [
+      {
+        "path": "activemq-broker/src/main/java/org/apache/activemq/broker/TransportConnection.java",
+        "start": 1535,
+        "end": 1538
+      }
+    ]
+  },
+  {
+    "target_id": "OWASP__json-sanitizer_CVE-2020-13973_1.2.0/buggy",
+    "cve_id": "CVE-2020-13973",
+    "cwe": 79,
+    "revision_role": "buggy",
+    "path_prefixes": [
+      "src/main/java/com/google/json/JsonSanitizer.java",
+      "src/test/java/com/google/json/JsonSanitizerTest.java"
+    ],
+    "symbol_ranges": [
+      {
+        "path": "src/main/java/com/google/json/JsonSanitizer.java",
+        "start": 511,
+        "end": 645
+      },
+      {
+        "path": "src/test/java/com/google/json/JsonSanitizerTest.java",
+        "start": 43,
+        "end": 157
+      }
+    ]
+  },
+  {
+    "target_id": "OWASP__json-sanitizer_CVE-2020-13973_1.2.0/fixed",
+    "cve_id": "CVE-2020-13973",
+    "cwe": 79,
+    "revision_role": "fixed",
+    "path_prefixes": [
+      "src/main/java/com/google/json/JsonSanitizer.java",
+      "src/test/java/com/google/json/JsonSanitizerTest.java"
+    ],
+    "symbol_ranges": [
+      {
+        "path": "src/main/java/com/google/json/JsonSanitizer.java",
+        "start": 511,
+        "end": 670
+      },
+      {
+        "path": "src/test/java/com/google/json/JsonSanitizerTest.java",
+        "start": 43,
+        "end": 155
+      }
+    ]
+  },
+  {
+    "target_id": "asf__commons-text_CVE-2022-42889_1.9/buggy",
+    "cve_id": "CVE-2022-42889",
+    "cwe": 94,
+    "revision_role": "buggy",
+    "path_prefixes": [
+      "src/main/java/org/apache/commons/text/lookup/InterpolatorStringLookup.java",
+      "src/main/java/org/apache/commons/text/lookup/StringLookupFactory.java",
+      "src/test/java/org/apache/commons/text/StringSubstitutorWithInterpolatorStringLookupTest.java",
+      "src/test/java/org/apache/commons/text/lookup/StringLookupFactoryTest.java"
+    ],
+    "symbol_ranges": [
+      {
+        "path": "src/main/java/org/apache/commons/text/lookup/InterpolatorStringLookup.java",
+        "start": 69,
+        "end": 80
+      },
+      {
+        "path": "src/main/java/org/apache/commons/text/lookup/InterpolatorStringLookup.java",
+        "start": 122,
+        "end": 147
+      },
+      {
+        "path": "src/main/java/org/apache/commons/text/lookup/StringLookupFactory.java",
+        "start": 407,
+        "end": 416
+      },
+      {
+        "path": "src/main/java/org/apache/commons/text/lookup/StringLookupFactory.java",
+        "start": 637,
+        "end": 639
+      },
+      {
+        "path": "src/main/java/org/apache/commons/text/lookup/StringLookupFactory.java",
+        "start": 706,
+        "end": 708
+      },
+      {
+        "path": "src/main/java/org/apache/commons/text/lookup/StringLookupFactory.java",
+        "start": 1134,
+        "end": 1136
+      },
+      {
+        "path": "src/test/java/org/apache/commons/text/StringSubstitutorWithInterpolatorStringLookupTest.java",
+        "start": 89,
+        "end": 125
+      },
+      {
+        "path": "src/test/java/org/apache/commons/text/StringSubstitutorWithInterpolatorStringLookupTest.java",
+        "start": 126,
+        "end": 134
+      },
+      {
+        "path": "src/test/java/org/apache/commons/text/StringSubstitutorWithInterpolatorStringLookupTest.java",
+        "start": 151,
+        "end": 158
+      },
+      {
+        "path": "src/test/java/org/apache/commons/text/StringSubstitutorWithInterpolatorStringLookupTest.java",
+        "start": 204,
+        "end": 208
+      },
+      {
+        "path": "src/test/java/org/apache/commons/text/lookup/StringLookupFactoryTest.java",
+        "start": 68,
+        "end": 92
+      }
+    ]
+  },
+  {
+    "target_id": "asf__commons-text_CVE-2022-42889_1.9/fixed",
+    "cve_id": "CVE-2022-42889",
+    "cwe": 94,
+    "revision_role": "fixed",
+    "path_prefixes": [
+      "src/main/java/org/apache/commons/text/lookup/InterpolatorStringLookup.java",
+      "src/main/java/org/apache/commons/text/lookup/StringLookupFactory.java",
+      "src/test/java/org/apache/commons/text/StringSubstitutorWithInterpolatorStringLookupTest.java",
+      "src/test/java/org/apache/commons/text/lookup/StringLookupFactoryTest.java"
+    ],
+    "symbol_ranges": [
+      {
+        "path": "src/main/java/org/apache/commons/text/lookup/InterpolatorStringLookup.java",
+        "start": 65,
+        "end": 75
+      },
+      {
+        "path": "src/main/java/org/apache/commons/text/lookup/InterpolatorStringLookup.java",
+        "start": 117,
+        "end": 142
+      },
+      {
+        "path": "src/main/java/org/apache/commons/text/lookup/StringLookupFactory.java",
+        "start": 460,
+        "end": 464
+      },
+      {
+        "path": "src/main/java/org/apache/commons/text/lookup/StringLookupFactory.java",
+        "start": 692,
+        "end": 694
+      },
+      {
+        "path": "src/main/java/org/apache/commons/text/lookup/StringLookupFactory.java",
+        "start": 760,
+        "end": 762
+      },
+      {
+        "path": "src/main/java/org/apache/commons/text/lookup/StringLookupFactory.java",
+        "start": 1210,
+        "end": 1212
+      },
+      {
+        "path": "src/test/java/org/apache/commons/text/StringSubstitutorWithInterpolatorStringLookupTest.java",
+        "start": 90,
+        "end": 119
+      },
+      {
+        "path": "src/test/java/org/apache/commons/text/StringSubstitutorWithInterpolatorStringLookupTest.java",
+        "start": 120,
+        "end": 128
+      },
+      {
+        "path": "src/test/java/org/apache/commons/text/StringSubstitutorWithInterpolatorStringLookupTest.java",
+        "start": 147,
+        "end": 155
+      },
+      {
+        "path": "src/test/java/org/apache/commons/text/StringSubstitutorWithInterpolatorStringLookupTest.java",
+        "start": 220,
+        "end": 224
+      },
+      {
+        "path": "src/test/java/org/apache/commons/text/lookup/StringLookupFactoryTest.java",
+        "start": 68,
+        "end": 92
+      }
+    ]
+  }
+]

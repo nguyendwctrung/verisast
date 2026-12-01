@@ -1,0 +1,16 @@
+{
+  "status": "accepted",
+  "approved_by": "user",
+  "approved_on": "2026-12-01",
+  "dataset": "cwe-bench",
+  "mode": "partial",
+  "cohort": "D-015",
+  "platform": "Windows",
+  "variants": [
+    "A",
+    "B",
+    "C"
+  ],
+  "od002_sha256": "d4ab2304967f04343029cb8f3357fa45fa7ab48f358f820e475124ee458d04eb",
+  "od006_sha256": "4810ef7a94cc5f73cbe126048b87fad943d987c44c517aac01b3e8d790b28c71"
+}

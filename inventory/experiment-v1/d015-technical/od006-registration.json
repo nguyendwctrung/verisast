@@ -1,0 +1,62 @@
+{
+  "decision": "OD-006",
+  "dataset": "cwe-bench",
+  "mode": "partial",
+  "basis": "D-014",
+  "od002": {
+    "path": "od002-scope.json",
+    "sha256": "d4ab2304967f04343029cb8f3357fa45fa7ab48f358f820e475124ee458d04eb"
+  },
+  "purpose": "Preregister the Windows technical run before generating new outcomes.",
+  "inputs": {
+    "scan_config": {
+      "path": "../../../configs/scan.json",
+      "sha256": "d135ae27d2861f9c2fad1f66467430e81eae80823938c0a2b4ff65fca4ef945a"
+    },
+    "inference_config": {
+      "path": "../../../configs/inference.json",
+      "sha256": "c275f9528702931fdf9954e9f9a55cc2eeacab6bfd5f16fba5b6d4dac89bbbf5"
+    },
+    "prompt": {
+      "path": "../../../prompts/triage.txt",
+      "sha256": "b3c5035bd7bb2188cee74fcfce1de189c2d5fb825a568bcdce41f6c9a6ee0180"
+    },
+    "schema": {
+      "path": "../../../schemas/verdict.json",
+      "sha256": "e8f29166a37fbc9666cbf2c8fc8dead3f7f8831ff85af5609ee985afcce39c9b"
+    },
+    "neutral_contract": {
+      "path": "../../variant-contracts/neutral-triage-interface.json",
+      "sha256": "45ed1be2c06138e38f3ec3d0c97792cee83e51ad1982c4af46e4f793eee360da"
+    }
+  },
+  "repetitions": {
+    "A": 2,
+    "B": 3,
+    "C": 3
+  },
+  "baseline_policy": "Require two matching canonical find-and-context outputs per revision before triage. Reuse the stable paired input for B and C.",
+  "triage_policy": "Require three matching canonical verdict, error and citation outputs per variant. Keep UNCERTAIN in predicted positives and record the reason, including non-reproducible output.",
+  "reporting": {
+    "primary": [
+      "C-A micro-precision difference (percentage points)",
+      "C-B micro-precision difference (percentage points)"
+    ],
+    "secondary": [
+      "Recall",
+      "F1",
+      "FP reduction",
+      "Baseline TPs lost",
+      "UNCERTAIN count and fraction"
+    ],
+    "undefined_ratios": "Report as unavailable and retain denominators.",
+    "inference": "Descriptive technical results only. State the number of independent repository/fix-family groups and explain the small-sample limitation.",
+    "comparison_unit": "Keep both revisions together for each target CVE and report CWE-Bench separately."
+  },
+  "error_review": {
+    "timing": "Lock outputs before assigning review identifiers.",
+    "mandatory": "Review every baseline TP lost by B or C.",
+    "inventory": "List B/C disagreements and UNCERTAIN cases separately by CWE and reason.",
+    "record": "Preserve candidate identity, evidence, reviewer rationale and disagreements. Mask variant identity where feasible."
+  }
+}

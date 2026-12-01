@@ -1,0 +1,16 @@
+{
+  "format": "d015-scoped-v1",
+  "dataset": "cwe-bench",
+  "mode": "partial",
+  "status": "draft",
+  "records": {
+    "OD-002": {
+      "path": "od002-scope.json",
+      "sha256": "d4ab2304967f04343029cb8f3357fa45fa7ab48f358f820e475124ee458d04eb"
+    },
+    "OD-006": {
+      "path": "od006-registration.json",
+      "sha256": "4810ef7a94cc5f73cbe126048b87fad943d987c44c517aac01b3e8d790b28c71"
+    }
+  }
+}
