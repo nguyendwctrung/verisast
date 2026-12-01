@@ -18,6 +18,7 @@ def render_prompt(
     context: str,
     required_guard_ids: str,
     retrieved_knowledge: list[object],
+    valid_line_ids: str = "[]",
 ) -> str:
     """Render the one permitted B/C difference into a neutral prompt template."""
     if not isinstance(template, str) or template.count(_KNOWLEDGE_SLOT) != 1:
@@ -29,6 +30,7 @@ def render_prompt(
         "{finding}": finding,
         "{context}": context,
         "{required_guard_ids}": required_guard_ids,
+        "{valid_line_ids}": valid_line_ids,
         _KNOWLEDGE_SLOT: json.dumps(retrieved_knowledge, sort_keys=True),
     }
     if not all(isinstance(value, str) for value in replacements.values()):

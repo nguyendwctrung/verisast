@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from context import read as read_contexts
+from cohort_retrieval import candidate_context_hash
 from neutral_interface import bind_knowledge_schema, render_prompt
 from ollama_client import OllamaError, generate, metadata, running_model
 from paired_manifest import PairedManifestError
@@ -69,6 +70,10 @@ def _neutral_candidate_request(
         context=json.dumps(context, sort_keys=True),
         required_guard_ids=json.dumps(sorted(guards)),
         retrieved_knowledge=retrieved_knowledge,
+        valid_line_ids=json.dumps([
+            line["id"] for line in context.get("lines", [])
+            if isinstance(line, dict) and isinstance(line.get("id"), str)
+        ]),
     )
     bound_schema = _schema_for(bind_knowledge_schema(schema, 3), guards)
     return _request(prompt, bound_schema, guards, guard_packet, retrieved_knowledge, inference_options)
@@ -90,6 +95,8 @@ def run_paired(
     retrieval_contract_path: Path | None = None,
     paired_manifest_path: Path | None = None,
     retrieval_contract_paths: dict[int, Path] | None = None,
+    cohort_source_key: str | None = None,
+    show_progress: bool = False,
 ) -> dict[str, object]:
     """Prepare one neutral paired B/C run and preserve retrieval failures."""
     if output.exists():
@@ -111,15 +118,31 @@ def run_paired(
         raise TriageError(f"unable to verify local model provenance: {error}") from error
     if model.get("model_digest") != config["model_digest"]:
         raise TriageError("local model digest does not match configuration")
+    findings, contexts = read_findings(findings_path), read_contexts(contexts_path)
     if variant == "C" and retrieval_provider is None:
         if retrieval_contract_paths:
-            providers = {cwe: build_provider(path) for cwe, path in retrieval_contract_paths.items()}
+            providers = {}
+            scope = None
+            if cohort_source_key is not None:
+                scope = {
+                    "source_key": cohort_source_key,
+                    "source_revision": paired_manifest["source_revision"],
+                    "paired_manifest_sha256": hashlib.sha256(paired_manifest_path.read_bytes()).hexdigest(),
+                    "candidate_context_hashes": {
+                        candidate_context_hash(finding, contexts[finding["id"]])
+                        for finding in findings if finding["id"] in contexts
+                    },
+                }
 
             def routed_provider(finding: dict[str, object], context: dict[str, object]) -> dict[str, object]:
-                compatible = [cwe for cwe in finding.get("cwes", []) if cwe in providers]
+                compatible = {cwe for cwe in finding.get("cwes", []) if cwe in retrieval_contract_paths}
                 if len(compatible) != 1:
                     raise TriageError("candidate requires exactly one admitted CWE retrieval contract")
-                return providers[compatible[0]](finding, context)
+                cwe = compatible.pop()
+                if cwe not in providers:
+                    path = retrieval_contract_paths[cwe]
+                    providers[cwe] = build_provider(path) if scope is None else build_provider(path, cohort_scope=scope)
+                return providers[cwe](finding, context)
 
             retrieval_provider = routed_provider
         elif retrieval_contract_path is not None:
@@ -127,7 +150,6 @@ def run_paired(
         else:
             raise TriageError("C requires a retrieval contract path")
     template = prompt_path.read_text(encoding="utf-8")
-    findings, contexts = read_findings(findings_path), read_contexts(contexts_path)
     output.mkdir(parents=True)
     requests_dir = output / "requests"
     requests_dir.mkdir()
@@ -139,8 +161,12 @@ def run_paired(
     rows = []
     retrieval_rows = []
     retrieval_errors = []
-    for finding in findings:
+    if show_progress:
+        print(f"Variant {variant}: {len(findings)} candidates", flush=True)
+    for index, finding in enumerate(findings, start=1):
         candidate_id = str(finding["id"])
+        if show_progress:
+            print(f"Variant {variant}: candidate {index}/{len(findings)} | {candidate_id}", flush=True)
         context = contexts.get(candidate_id)
         if context is None:
             rows.append({"candidate_id": candidate_id, "effective_verdict": "UNCERTAIN", "error": "missing_context"})
@@ -161,6 +187,9 @@ def run_paired(
                 (bundles_dir / f"{candidate_id}.json").write_text(json.dumps(bundle, indent=2, sort_keys=True), encoding="utf-8")
             except Exception as error:
                 row = _retrieval_failure(candidate_id, str(error))
+                ranked_results = getattr(error, "retrieval_results", None)
+                if ranked_results is not None:
+                    row["retrieval_error"]["ranked_results"] = ranked_results
                 row["retrieval_seconds"] = round(time.monotonic() - retrieval_started, 6)
                 rows.append(row)
                 retrieval_errors.append(row)

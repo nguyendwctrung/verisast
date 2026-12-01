@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from cohort_retrieval import authorize_candidate
 from ollama_client import OllamaError
 from paired_manifest import create as create_paired_manifest
 from triage import TriageError, run_paired
@@ -187,3 +188,24 @@ def test_c_runner_selects_retrieval_contract_by_cwe(tmp_path: Path, monkeypatch)
 
     assert result["contracts"]["retrieval_by_cwe"]["22"]["path"] == str(contract)
     assert json.loads((tmp_path / "c-mapped" / "requests" / "candidate-1.json").read_text(encoding="utf-8"))["retrieved_knowledge"]
+
+
+def test_outside_cohort_is_uncertain_without_generation(tmp_path: Path, monkeypatch) -> None:
+    findings, contexts, prompt, config, manifest = _inputs(tmp_path)
+    contract = tmp_path / "cwe-22.json"
+    contract.write_text("{}", encoding="utf-8")
+    authorized = {"cohort": {"revisions": {"audited/buggy": "source-revision"}}}
+    monkeypatch.setattr("triage.build_provider", lambda path, cohort_scope: (
+        lambda finding, context: authorize_candidate(authorized, cohort_scope, finding, context)
+    ))
+    monkeypatch.setattr("triage.generate", lambda *args: pytest.fail("rejected input reached Qwen"))
+    output = tmp_path / "outside"
+    run_paired(
+        findings, contexts, prompt, config, output, "C", paired_manifest_path=manifest,
+        retrieval_contract_paths={22: contract}, cohort_source_key="outside/buggy",
+    )
+
+    verdict = json.loads((output / "verdicts.jsonl").read_text(encoding="utf-8"))
+    assert verdict["effective_verdict"] == "UNCERTAIN"
+    assert "source revision is outside" in (output / "retrieval-errors.jsonl").read_text(encoding="utf-8")
+    assert not list((output / "requests").iterdir())
