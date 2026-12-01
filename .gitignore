@@ -38,3 +38,28 @@ artifacts/
 
 # Historical local copies retained for provenance but not versioned as inputs.
 /inventory/variant-contracts/archive/
+
+session-final*
+*.zip
+
+# Local Python analysis, packaging, and notebook transient files
+.mypy_cache/
+.ipynb_checkpoints/
+*.egg-info/
+/build/
+/dist/
+/.coverage.*
+
+# Local environment overrides and downloaded runtime packages
+/.env.*
+!/.env.example
+!/.env.sample
+/*.tar.gz
+
+# Extracted Colab downloads kept locally as run evidence
+/pilot-[0-9]*T[0-9]*Z-*/
+/feasibility-[0-9]*T[0-9]*Z-*/
+
+# Local OS metadata
+Thumbs.db
+.DS_Store
