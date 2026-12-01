@@ -1,0 +1,50 @@
+[
+  {
+    "path": "sources/mitre-cwe-22.html",
+    "url": "https://cwe.mitre.org/data/definitions/22.html",
+    "retrieved_at_utc": "2026-11-30T09:55:20.8792275Z",
+    "sha256": "654cd4b71d847764fccd8a2e3790931cc4332e80db9708e8a5094921ba017382"
+  },
+  {
+    "path": "sources/mitre-cwe-78.html",
+    "url": "https://cwe.mitre.org/data/definitions/78.html",
+    "retrieved_at_utc": "2026-11-30T09:55:23.6961578Z",
+    "sha256": "b38b387a7c2f7b0b2bdb0797ece039ba2eb98ea6bb78cccba5a5c903413d2a14"
+  },
+  {
+    "path": "sources/mitre-cwe-79.html",
+    "url": "https://cwe.mitre.org/data/definitions/79.html",
+    "retrieved_at_utc": "2026-11-30T09:55:26.2391203Z",
+    "sha256": "32f166907dafb1c2cb71b4a48bb672547a308e06595b33fad4be9123a8db534b"
+  },
+  {
+    "path": "sources/mitre-cwe-94.html",
+    "url": "https://cwe.mitre.org/data/definitions/94.html",
+    "retrieved_at_utc": "2026-11-30T09:55:28.2598959Z",
+    "sha256": "fdbcbfe5a7e11d07fb0faaf3a0297ae5253337d9173160aaf644708ebb6b84e9"
+  },
+  {
+    "path": "sources/owasp-command-injection-defense.md",
+    "url": "https://raw.githubusercontent.com/OWASP/CheatSheetSeries/5f2a48abb76eea3544997eb5229e7cb8b7c275e3/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.md",
+    "retrieved_at_utc": "2026-11-30T09:55:29.1155808Z",
+    "sha256": "b497005071ae30fce01d1e911a4a7ee5375157496b92b8f1a497b3224fb32d6d"
+  },
+  {
+    "path": "sources/owasp-xss-prevention.md",
+    "url": "https://raw.githubusercontent.com/OWASP/CheatSheetSeries/5f2a48abb76eea3544997eb5229e7cb8b7c275e3/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.md",
+    "retrieved_at_utc": "2026-11-30T09:55:29.5607341Z",
+    "sha256": "e4bbeced6010bb9029061910e97f01f4391cb8b89d1a0f31a390ca5a00a5e9a8"
+  },
+  {
+    "path": "licenses/mitre-terms-of-use.html",
+    "url": "https://cwe.mitre.org/about/termsofuse.html",
+    "retrieved_at_utc": "2026-11-30T09:55:30.7541707Z",
+    "sha256": "c572b605b5753cd67b84d12fc64e9ccbfcde0188cf1332118be04c9996a92c45"
+  },
+  {
+    "path": "licenses/owasp-license.md",
+    "url": "https://raw.githubusercontent.com/OWASP/CheatSheetSeries/5f2a48abb76eea3544997eb5229e7cb8b7c275e3/LICENSE.md",
+    "retrieved_at_utc": "2026-11-30T09:55:31.2474999Z",
+    "sha256": "2b47ecdd5078e948395bc5980226933854228ff688f10d1dd059208be4956084"
+  }
+]

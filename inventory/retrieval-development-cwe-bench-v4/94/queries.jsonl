@@ -1,0 +1,4 @@
+{"query_id": "cwe-94-01", "query_text": "What separates code injection from environments that treat incoming values purely as data?", "cwe_id": 94, "programming_language": "Java"}
+{"query_id": "cwe-94-02", "query_text": "How can replacing dynamic code generation with fixed operations reduce injection risk?", "cwe_id": 94, "programming_language": "Java"}
+{"query_id": "cwe-94-03", "query_text": "Why is checking that input is alphanumeric insufficient for selecting allowed language constructs?", "cwe_id": 94, "programming_language": "Java"}
+{"query_id": "cwe-94-04", "query_text": "What are the limits of confinement as a defense around dynamically evaluated code?", "cwe_id": 94, "programming_language": "Java"}

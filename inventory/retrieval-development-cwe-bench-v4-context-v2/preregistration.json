@@ -1,0 +1,38 @@
+{
+  "status": "preregistered_not_executed",
+  "scope": "D-015 retrieval-only development",
+  "chunk_audit_sha256": "4359d68ba0ba0d058afe966bca58071f916088ff8c800136e26f68f122f4125b",
+  "inputs": {
+    "22/queries.jsonl": "9b1e8421c34363a76ddb35c2528f2ce2cc88c279702503da8ac61feccfc67b0e",
+    "22/relevance-judgments.jsonl": "eab24f8808846b21dd4369ab4da7e139edeee89c998839c7a0cddd3fdc1d8d65",
+    "22/protocol.json": "6959eac35940d36fb5bd84a2287c132db66e8c1060e188b63a6e5b5d0574c8be",
+    "78/queries.jsonl": "2e5fad6def198ffb13f2962af73d0014f8d4f29a9b372615f369ee2a7441a80f",
+    "78/relevance-judgments.jsonl": "82a8704d96dfd2546033173e06504f42be5006c6077651f51e4588aefa6bd521",
+    "78/protocol.json": "5a95a4fe73e98a80d82af060d07bd5d4717c64577cac70da106341500e580f84",
+    "79/queries.jsonl": "1708862e32b64ff9607d561a2502d6aec793f5d6b46701d5d96adfee566d205d",
+    "79/relevance-judgments.jsonl": "20a3fd74ace3a19bc460fd633c7e9c599b1a50c77d1f0090fce604c51bb4ff62",
+    "79/protocol.json": "65b634ff754360ed08a5266162b9d6f68e1d5e5e09612889cbfe9d290d4c909e",
+    "94/queries.jsonl": "ad094b8a85ab666dfca2b748bbf5f81239b95606985f67c1b05f87a136d38de8",
+    "94/relevance-judgments.jsonl": "5883d7f6a665bd6f82c9c99d18d95c00310b464cf961c23c8014c5ce2114c93d",
+    "94/protocol.json": "caa7b5cfffc3fbd96f222e092120c9363aa5f4414635162f89fe2d790f65f4b1"
+  },
+  "acceptance": {
+    "minimum_hit_at_3": 1.0,
+    "required_repetitions": 2,
+    "canonical_retrieval_records_must_match": true
+  },
+  "ranking": {
+    "sparse": "BM25",
+    "dense": "cosine_similarity",
+    "fusion": "reciprocal_rank_fusion",
+    "rrf_k": 60,
+    "top_k": 3
+  },
+  "embedding_model_digest": "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab",
+  "limitations": [
+    "CWE-22 and CWE-94 currently have two chunks each. Hit@3 is not a discriminating ranking metric in those pools.",
+    "Judgments use general defensive prompts, not scored benchmark answers."
+  ],
+  "parent_preregistration_sha256": "19f7afa2c13c11408cc03c904e45354957d2db9d13c58da56193af954ae47553",
+  "revision_reason": "Ollama HTTP 413 on two full mitigation sections. Same queries and settings. Replace split parent judgments only with child excerpts that address the unchanged query, before running the revised corpus."
+}

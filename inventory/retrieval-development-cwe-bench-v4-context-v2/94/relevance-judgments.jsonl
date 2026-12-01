@@ -1,0 +1,4 @@
+{"query_id": "cwe-94-01", "relevant_chunk_ids": ["chunk-v2:87938af149e6cd077996863399ea154ec835cb3fd7834b703f245950a050d59f"], "basis": "Selected sections directly address the query's stated defensive condition."}
+{"query_id": "cwe-94-02", "relevant_chunk_ids": ["chunk-v2:d933b97a3d47bafa047d24b18719e97a75b2143c61e001e79b29cce19d8f4ae6"], "basis": "Selected sections directly address the query's stated defensive condition."}
+{"query_id": "cwe-94-03", "relevant_chunk_ids": ["chunk-v2:d933b97a3d47bafa047d24b18719e97a75b2143c61e001e79b29cce19d8f4ae6"], "basis": "Selected sections directly address the query's stated defensive condition."}
+{"query_id": "cwe-94-04", "relevant_chunk_ids": ["chunk-v2:d933b97a3d47bafa047d24b18719e97a75b2143c61e001e79b29cce19d8f4ae6"], "basis": "Selected sections directly address the query's stated defensive condition."}

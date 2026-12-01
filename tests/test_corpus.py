@@ -66,6 +66,47 @@ def markdown_section(text: str) -> str:
     return f"# Guidance\n\n## Mitigations\n{text}"
 
 
+def test_split_sections_preserve_text_and_offsets(tmp_path: Path) -> None:
+    source = tmp_path / "guidance.md"
+    source.write_text(markdown_section("Validate boundaries. " * 12), encoding="utf-8")
+    record = source_record(source)
+    manifest = tmp_path / "sources.jsonl"
+    write_manifest(manifest, [{**record, "max_section_chars": 80}])
+
+    output = tmp_path / "split"
+    assert ingest(manifest, output, {})["status"] == "passed"
+    chunks = read_jsonl(output / "chunks.jsonl")
+    expected = source.read_text(encoding="utf-8").split("## Mitigations", 1)[1].rstrip()
+    assert len(chunks) > 1
+    assert "".join(row["text"] for row in chunks) == "## Mitigations" + expected
+    for row in chunks:
+        assert len(row["text"]) <= 80
+        assert ("## Mitigations" + expected)[row["section_char_start"]:row["section_char_end"]] == row["text"]
+
+
+def test_hash_bound_marker_review_preserves_target_screening(tmp_path: Path) -> None:
+    source = tmp_path / "guidance.md"
+    source.write_text(markdown_section("Regularly patch the library."), encoding="utf-8")
+    record = source_record(source)
+    manifest = tmp_path / "sources.jsonl"
+    write_manifest(manifest, [record])
+    review = {"reviewed_generic_markers": [{
+        "source_id": record["source_id"],
+        "raw_sha256": record["expected_raw_sha256"],
+        "marker": "patch",
+        "reason": "General library maintenance guidance.",
+    }]}
+
+    assert ingest(manifest, tmp_path / "legacy", {})["status"] == "failed"
+    assert ingest(manifest, tmp_path / "reviewed", review)["status"] == "passed"
+    assert ingest(manifest, tmp_path / "wrong-hash", {
+        "reviewed_generic_markers": [{**review["reviewed_generic_markers"][0], "raw_sha256": "0" * 64}],
+    })["status"] == "failed"
+    assert ingest(manifest, tmp_path / "target", {
+        **review, "target_identifiers": ["patch the library"],
+    })["status"] == "failed"
+
+
 def test_ingest_admits_each_registered_markdown_section_once(tmp_path: Path) -> None:
     source = tmp_path / "guidance.md"
     source.write_text(

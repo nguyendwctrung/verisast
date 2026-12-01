@@ -270,7 +270,14 @@ def ingest(sources_path: Path, output: Path, audit_scope: dict[str, object]) -> 
     if not records:
         raise CorpusError("sources manifest is empty")
     corpus_version = _corpus_version(records)
+    for record in records:
+        if isinstance(record, dict) and "max_section_chars" in record:
+            limit = record["max_section_chars"]
+            if type(limit) is not int or limit < 1:
+                raise CorpusError("max_section_chars must be a positive integer")
     identifiers = _identifiers(audit_scope)
+    marker_reviews = _reviewed_generic_markers(audit_scope)
+    target_identifiers = {item.casefold().strip() for item in audit_scope.get("target_identifiers", [])}
     output.mkdir(parents=True)
     raw = output / "raw"
     licenses = output / "licenses"
@@ -310,7 +317,9 @@ def ingest(sources_path: Path, output: Path, audit_scope: dict[str, object]) -> 
         raw_name = f"{position:03d}-{source.name}"
         shutil.copyfile(source, raw / raw_name)
         raw_text = _decode_utf8(raw_bytes, source)
-        matches = _matches(_normalize_text(raw_text, source), identifiers)
+        reviewed = marker_reviews.get((source_id, raw_sha256), set()) - target_identifiers
+        source_identifiers = [identifier for identifier in identifiers if identifier not in reviewed]
+        matches = _matches(_normalize_text(raw_text, source), source_identifiers)
         if matches:
             excluded.append({
                 "source_id": source_id,
@@ -351,7 +360,7 @@ def ingest(sources_path: Path, output: Path, audit_scope: dict[str, object]) -> 
         section_matches = []
         for section, extracted in zip(record["selected_sections"], extracted_sections):
             text = _normalize_text(extracted["text"], source)
-            section_match = _matches(text, identifiers)
+            section_match = _matches(text, source_identifiers)
             if section_match:
                 section_matches.append({"section_path": extracted["section_path"], "matches": section_match})
                 continue
@@ -367,11 +376,16 @@ def ingest(sources_path: Path, output: Path, audit_scope: dict[str, object]) -> 
             continue
         accepted_sources.append(source_row)
         for section, extracted, text in selected:
-            document = _document(
-                record, source_row, section, extracted, text, corpus_version, extractor_version,
-            )
-            documents.append(document)
-            chunks.append(_chunk(document))
+            limit = record.get("max_section_chars", len(text))
+            for part, part_text in _section_parts(extracted, text, limit):
+                document = _document(
+                    record, source_row, section, part, part_text, corpus_version, extractor_version,
+                )
+                for field in ("section_char_start", "section_char_end", "parent_section_sha256"):
+                    if field in part:
+                        document[field] = part[field]
+                documents.append(document)
+                chunks.append(_chunk(document))
 
     _write_jsonl(output / "sources.jsonl", accepted_sources)
     _write_jsonl(output / "documents.jsonl", documents)
@@ -388,13 +402,18 @@ def ingest(sources_path: Path, output: Path, audit_scope: dict[str, object]) -> 
         "quarantined_count": len(quarantined),
         "limitations": ["lexical marker and exact-content checks only; manual overlap review remains required"],
     }
+    if marker_reviews:
+        audit["reviewed_generic_markers"] = audit_scope["reviewed_generic_markers"]
     (output / "leakage-audit.json").write_text(json.dumps(audit, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     manifest = {
         "schema_version": 1,
         "status": status,
         "normalizer_version": _normalizer_version(corpus_version),
         "extractor_version": _manifest_extractor_version(records),
-        "chunker_version": _chunker_version(corpus_version),
+        "chunker_version": (
+            "bounded-section-parts-v1" if any("section_char_start" in chunk for chunk in chunks)
+            else _chunker_version(corpus_version)
+        ),
         "audit_scope_sha256": _canonical_hash(audit_scope),
         "source_manifest_sha256": _hash(sources_path.read_bytes()),
         "sources_sha256": _hash((output / "sources.jsonl").read_bytes()),
@@ -590,6 +609,26 @@ def _matches(text: str, identifiers: list[str]) -> list[str]:
     return [identifier for identifier in identifiers if identifier in folded]
 
 
+def _reviewed_generic_markers(scope: dict[str, object]) -> dict[tuple[str, str], set[str]]:
+    reviews = scope.get("reviewed_generic_markers", [])
+    if not isinstance(reviews, list):
+        raise CorpusError("reviewed generic markers must be a list")
+    indexed: dict[tuple[str, str], set[str]] = {}
+    for review in reviews:
+        if not isinstance(review, dict) or not all(
+            isinstance(review.get(field), str) and review[field].strip()
+            for field in ("source_id", "raw_sha256", "marker", "reason")
+        ):
+            raise CorpusError("each generic marker review needs source ID, hash, marker and reason")
+        if review["marker"] not in DEFAULT_PROHIBITED_MARKERS or not re.fullmatch(
+            r"[0-9a-f]{64}", review["raw_sha256"],
+        ):
+            raise CorpusError("generic marker review has an unknown marker or invalid hash")
+        key = (review["source_id"], review["raw_sha256"])
+        indexed.setdefault(key, set()).add(review["marker"])
+    return indexed
+
+
 def _section_quarantine(source_id: object, error: CorpusError) -> dict[str, object]:
     message = str(error)
     for prefix, reason in (
@@ -651,9 +690,38 @@ def _document(
     }
 
 
+def _section_parts(
+    extracted: dict[str, object], text: str, limit: int,
+) -> list[tuple[dict[str, object], str]]:
+    if len(text) <= limit:
+        return [(extracted, text)]
+    parts = []
+    start = 0
+    digest = _hash(text.encode("utf-8"))
+    while start < len(text):
+        end = min(start + limit, len(text))
+        if end < len(text):
+            break_at = max(text.rfind("\n", start, end), text.rfind(" ", start, end))
+            if break_at > start:
+                end = break_at + 1
+        part = {
+            **extracted,
+            "section_path": [*extracted["section_path"], f"Part {len(parts) + 1}"],
+            "section_char_start": start,
+            "section_char_end": end,
+            "parent_section_sha256": digest,
+        }
+        parts.append((part, text[start:end]))
+        start = end
+    return parts
+
+
 def _chunk(document: dict[str, object]) -> dict[str, object]:
     corpus_version = int(str(document["document_id"]).split(":", maxsplit=1)[0].removeprefix("document-v"))
-    chunker_version = _chunker_version(corpus_version)
+    chunker_version = (
+        "bounded-section-parts-v1" if "section_char_start" in document
+        else _chunker_version(corpus_version)
+    )
     seed = {"document_version_id": document["document_version_id"], "section_path": document["section_path"], "content_sha256": document["content_sha256"], "chunker_version": chunker_version}
     return {
         "chunk_schema_version": 1,
@@ -671,6 +739,8 @@ def _chunk(document: dict[str, object]) -> dict[str, object]:
         "chunker_version": chunker_version,
         "source_id": document["source_id"],
         "license_id": document["source"]["license_id"],
+        **{field: document[field] for field in
+           ("section_char_start", "section_char_end", "parent_section_sha256") if field in document},
     }
 
 

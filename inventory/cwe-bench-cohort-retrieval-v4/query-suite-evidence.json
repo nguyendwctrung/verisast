@@ -1,0 +1,101 @@
+{
+  "suite": "codeql/java-queries:codeql-suites/java-security-extended.qls",
+  "codeql_version": "2.27.0",
+  "query_pack_version": "1.11.10",
+  "rule_selection": "Resolved suite queries with exact external/cwe tag in the CodeQL query metadata.",
+  "cwes": {
+    "22": [
+      {
+        "rule_id": "java/path-injection",
+        "pack_path": "Security/CWE/CWE-022/TaintedPath.ql",
+        "sha256": "66da9f57532282d12b257f645f284bf7a357e9752f9b31bea6a27a6ba38fc1a1"
+      },
+      {
+        "rule_id": "java/zipslip",
+        "pack_path": "Security/CWE/CWE-022/ZipSlip.ql",
+        "sha256": "ce1af262386b72e666861b07c1f28fe9e77aaee978592abac890d0c79f2f41a0"
+      }
+    ],
+    "78": [
+      {
+        "rule_id": "java/command-line-injection",
+        "pack_path": "Security/CWE/CWE-078/ExecTainted.ql",
+        "sha256": "bf864db0fc65b41e18b07e251076fbb7805e8ce4c584bba955b3fbb4d7b5c2a0"
+      },
+      {
+        "rule_id": "java/relative-path-command",
+        "pack_path": "Security/CWE/CWE-078/ExecRelative.ql",
+        "sha256": "211f380959a89497c46ea06f9fdd0c1d369d391cffce5d2057bd758609e8b389"
+      },
+      {
+        "rule_id": "java/exec-tainted-environment",
+        "pack_path": "Security/CWE/CWE-078/ExecTaintedEnvironment.ql",
+        "sha256": "e485ce269c1d474a9e526a48da610f2d463a3617d757a2a8749c10a4ead5931d"
+      },
+      {
+        "rule_id": "java/concatenated-command-line",
+        "pack_path": "Security/CWE/CWE-078/ExecUnescaped.ql",
+        "sha256": "55822bb97e1ca378b2761b8307c8b2a9a77c84e621e101cf1333e935df7ae1b2"
+      }
+    ],
+    "79": [
+      {
+        "rule_id": "java/xss",
+        "pack_path": "Security/CWE/CWE-079/XSS.ql",
+        "sha256": "db8ba1eeaf40cf74cf7a853c32bf264045d6c62fb87d8992c70ab07a947f2105"
+      },
+      {
+        "rule_id": "java/android/webview-addjavascriptinterface",
+        "pack_path": "Security/CWE/CWE-079/AndroidWebViewAddJavascriptInterface.ql",
+        "sha256": "fafe60b8a7b3bdd384f788433105109c488f56f0842cb18254a469bba086eeb4"
+      },
+      {
+        "rule_id": "java/android/websettings-javascript-enabled",
+        "pack_path": "Security/CWE/CWE-079/AndroidWebViewSettingsEnabledJavaScript.ql",
+        "sha256": "1e5adf20e88de8667c1ce7f365f89dc8665a9e5860eb61162a4805ce6e0b37fc"
+      },
+      {
+        "rule_id": "java/android/unsafe-android-webview-fetch",
+        "pack_path": "Security/CWE/CWE-749/UnsafeAndroidAccess.ql",
+        "sha256": "ea1dc2f8025f93a5a62c18909d3730df2e343bd8e9fd3057afda6e6dba027096"
+      }
+    ],
+    "94": [
+      {
+        "rule_id": "java/groovy-injection",
+        "pack_path": "Security/CWE/CWE-094/GroovyInjection.ql",
+        "sha256": "96c0b53292a3a1d3c5bde9d1c3f6138f08f75c536e042c809018a6ab12cbfa93"
+      },
+      {
+        "rule_id": "java/insecure-bean-validation",
+        "pack_path": "Security/CWE/CWE-094/InsecureBeanValidation.ql",
+        "sha256": "f880692ade381fee3c94a51270281a049faf04eea33b03660136edbd3f10456c"
+      },
+      {
+        "rule_id": "java/jexl-expression-injection",
+        "pack_path": "Security/CWE/CWE-094/JexlInjection.ql",
+        "sha256": "27bb3ffa1b4610ddd4cf487c3003756a0e9e57696e07116fa46858592970b6be"
+      },
+      {
+        "rule_id": "java/mvel-expression-injection",
+        "pack_path": "Security/CWE/CWE-094/MvelInjection.ql",
+        "sha256": "12c2941d1e70421e000c2e94e0906956209ec4812f5b0a03a9914bdfeeec98a4"
+      },
+      {
+        "rule_id": "java/spel-expression-injection",
+        "pack_path": "Security/CWE/CWE-094/SpelInjection.ql",
+        "sha256": "80331ce6bdb702138f87e7790ea11d936888c25b06d2ce7fb0402d87209da955"
+      },
+      {
+        "rule_id": "java/server-side-template-injection",
+        "pack_path": "Security/CWE/CWE-094/TemplateInjection.ql",
+        "sha256": "608cb0de8fdbc085004d2b331164b491e99a9d2ba258836b5d915b18fcf81950"
+      },
+      {
+        "rule_id": "java/android/arbitrary-apk-installation",
+        "pack_path": "Security/CWE/CWE-094/ArbitraryApkInstallation.ql",
+        "sha256": "716c5b8ad37421e7bcb03c152acc9da3aab6f845574e3b4b73a67e3569723e27"
+      }
+    ]
+  }
+}

@@ -1,0 +1,4 @@
+{"query_id": "cwe-22-01", "query_text": "When does constructing a pathname from outside input violate a restricted parent directory boundary?", "cwe_id": 22, "programming_language": "Java"}
+{"query_id": "cwe-22-02", "query_text": "How should a file path be canonicalized before checking its storage boundary?", "cwe_id": 22, "programming_language": "Java"}
+{"query_id": "cwe-22-03", "query_text": "Why is a filename character denylist insufficient, and how can an allowlist help?", "cwe_id": 22, "programming_language": "Java"}
+{"query_id": "cwe-22-04", "query_text": "How does mapping an approved identifier to a stored path reduce unsafe path construction?", "cwe_id": 22, "programming_language": "Java"}

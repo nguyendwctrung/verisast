@@ -1,0 +1,4 @@
+{"query_id": "cwe-78-01", "query_text": "What distinguishes unsafe external input in OS command construction?", "cwe_id": 78, "programming_language": "Java"}
+{"query_id": "cwe-78-02", "query_text": "When can a direct library call replace launching an operating-system process?", "cwe_id": 78, "programming_language": "Java"}
+{"query_id": "cwe-78-03", "query_text": "How should an application keep executable selection separate from data arguments?", "cwe_id": 78, "programming_language": "Java"}
+{"query_id": "cwe-78-04", "query_text": "How can allowlists and structured argument passing work together in a defensive process API?", "cwe_id": 78, "programming_language": "Java"}

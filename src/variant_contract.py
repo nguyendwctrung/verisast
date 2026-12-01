@@ -70,6 +70,15 @@ def validate_retrieval_bundle(
     knowledge_items = []
     expected_rank = 1
     seen_chunk_ids: set[str] = set()
+    review = contract.get("chunk_review")
+    approvals = None
+    if contract.get("contract_id") == "variant-c-retrieval-bundle-v4":
+        approvals = _object_field(contract, "approved_text_sha256", "cohort contract")
+    elif "chunk_review" in contract or contract.get("contract_id") == "variant-c-retrieval-bundle-v3":
+        review = _require_object(review, "chunk review")
+        if review.get("candidate_context_sha256") != _canonical_hash([candidate, context]):
+            raise VariantContractError("candidate or context is outside the chunk audit scope")
+        approvals = _object_field(review, "approved_text_sha256", "chunk review")
     for result in results:
         _require_object(result, "retrieval result")
         _validate_result_fields(result, record_specification)
@@ -86,8 +95,11 @@ def validate_retrieval_bundle(
             raise VariantContractError("retrieval result chunk_id is not in the frozen corpus")
         _validate_result_chunk_match(result, chunk)
         text = _require_string(chunk.get("text"), "frozen chunk text")
-        if _FORBIDDEN_KNOWLEDGE.search(text):
-            raise VariantContractError("forbidden target-specific knowledge")
+        if approvals is not None:
+            if approvals.get(chunk_id) != hashlib.sha256(text.encode("utf-8")).hexdigest():
+                raise VariantContractError(f"chunk {chunk_id} at rank {rank} lacks matching content approval")
+        elif _FORBIDDEN_KNOWLEDGE.search(text):
+            raise VariantContractError(f"forbidden target-specific knowledge: chunk {chunk_id} at rank {rank}")
         knowledge_items.append(_knowledge_item(result, chunk, text))
     query = _require_string(retrieval_record.get("query"), "retrieval query")
     query_sha256 = _require_string(retrieval_record.get("query_sha256"), "retrieval query_sha256")
@@ -166,6 +178,41 @@ def _index_chunks(chunks: list[dict[str, object]]) -> dict[str, dict[str, object
             raise VariantContractError("duplicate chunk_id in frozen corpus")
         index[chunk_id] = chunk
     return index
+
+
+def select_audited_chunks(
+    chunks: list[dict[str, object]], audit: dict[str, object],
+) -> list[dict[str, object]]:
+    """Return only reviewed chunks with exact text and source identities."""
+    rows = audit.get("chunks")
+    if not isinstance(rows, list):
+        raise VariantContractError("chunk audit must list decisions")
+    index = _index_chunks(chunks)
+    approved: set[str] = set()
+    seen: set[str] = set()
+    for row in rows:
+        row = _require_object(row, "chunk audit decision")
+        chunk_id = _require_string(row.get("chunk_id"), "audited chunk ID")
+        if chunk_id in seen:
+            raise VariantContractError(f"duplicate chunk audit decision: {chunk_id}")
+        seen.add(chunk_id)
+        if row.get("decision") == "rejected":
+            continue
+        if row.get("decision") != "approved":
+            raise VariantContractError(f"invalid chunk audit decision: {chunk_id}")
+        chunk = index.get(chunk_id)
+        if chunk is None:
+            raise VariantContractError(f"approved chunk absent from corpus: {chunk_id}")
+        text = _require_string(chunk.get("text"), "audited chunk text")
+        if any(row.get(field) != chunk.get(field)
+               for field in ("source_id", "section_path", "raw_source_sha256")) or (
+            row.get("text_sha256") != hashlib.sha256(text.encode("utf-8")).hexdigest()
+        ):
+            raise VariantContractError(f"chunk audit identity mismatch: {chunk_id}")
+        approved.add(chunk_id)
+    if not approved:
+        raise VariantContractError("chunk audit has no approved chunks")
+    return [chunk for chunk_id, chunk in index.items() if chunk_id in approved]
 
 
 def _validate_result_chunk_match(result: dict[str, object], chunk: dict[str, object]) -> None:

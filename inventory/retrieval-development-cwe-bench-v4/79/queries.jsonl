@@ -1,0 +1,4 @@
+{"query_id": "cwe-79-01", "query_text": "What makes user-controlled data placed into a rendered page a cross-site scripting concern?", "cwe_id": 79, "programming_language": "Java"}
+{"query_id": "cwe-79-02", "query_text": "Why should output encoding depend on whether the output is text or another browser context?", "cwe_id": 79, "programming_language": "Java"}
+{"query_id": "cwe-79-03", "query_text": "How should an application safely handle authored rich HTML that needs its formatting preserved?", "cwe_id": 79, "programming_language": "Java"}
+{"query_id": "cwe-79-04", "query_text": "Why should a client avoid changing HTML after sanitization and keep sanitization libraries maintained?", "cwe_id": 79, "programming_language": "Java"}

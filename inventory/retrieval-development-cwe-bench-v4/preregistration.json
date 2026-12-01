@@ -1,0 +1,32 @@
+{
+  "status": "preregistered_not_executed",
+  "scope": "D-015 retrieval-only development",
+  "chunk_audit_sha256": "a17e0b8250eb3dce0502003dbf2cd7a1fb2ce0e75decc4abdf7b6eb2adacbc0e",
+  "inputs": {
+    "22/queries.jsonl": "9b1e8421c34363a76ddb35c2528f2ce2cc88c279702503da8ac61feccfc67b0e",
+    "22/relevance-judgments.jsonl": "a6d98bd134eff8fe790b25663bf15cca2a2f25556d93a4fe70279fa8de2ecdcf",
+    "78/queries.jsonl": "2e5fad6def198ffb13f2962af73d0014f8d4f29a9b372615f369ee2a7441a80f",
+    "78/relevance-judgments.jsonl": "35ff1340254d8251c07797974d6c475b35d966f93c69e6b15fa624fe9e861815",
+    "79/queries.jsonl": "1708862e32b64ff9607d561a2502d6aec793f5d6b46701d5d96adfee566d205d",
+    "79/relevance-judgments.jsonl": "f64df0f2790efc8cfd14dcdcaca6ee94237282cc1d6eb52745b23ed14a6f0924",
+    "94/queries.jsonl": "ad094b8a85ab666dfca2b748bbf5f81239b95606985f67c1b05f87a136d38de8",
+    "94/relevance-judgments.jsonl": "5cfbe99ea3f08876cf23fb1328a531ef5a64536c2c773ed0dd024ced921ab3eb"
+  },
+  "acceptance": {
+    "minimum_hit_at_3": 1.0,
+    "required_repetitions": 2,
+    "canonical_retrieval_records_must_match": true
+  },
+  "ranking": {
+    "sparse": "BM25",
+    "dense": "cosine_similarity",
+    "fusion": "reciprocal_rank_fusion",
+    "rrf_k": 60,
+    "top_k": 3
+  },
+  "embedding_model_digest": "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab",
+  "limitations": [
+    "CWE-22 and CWE-94 currently have two chunks each. Hit@3 is not a discriminating ranking metric in those pools.",
+    "Judgments use general defensive prompts, not scored benchmark answers."
+  ]
+}

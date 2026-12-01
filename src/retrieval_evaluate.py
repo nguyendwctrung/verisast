@@ -5,9 +5,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
+from cohort_retrieval import CohortRetrievalError, audited_pool
 from ollama_client import embed, metadata
 from retrieval import build_retrieval_record, rank_hybrid, write_retrieval_records
 from stability import StabilityError, compare_deterministic_repetitions
+from variant_contract import VariantContractError, validate_retrieval_bundle
 
 
 class EvaluationError(ValueError):
@@ -137,6 +139,16 @@ def run(
     documents_path = _required_path(corpus, "documents_path")
     _validate_corpus(manifest_path, chunks_path, documents_path, corpus)
     chunks = load_projected_chunks(chunks_path, documents_path)
+    audit_path = None
+    if "chunk_audit_path" in corpus:
+        audit_path = _required_path(corpus, "chunk_audit_path")
+        if _hash(audit_path.read_bytes()) != corpus.get("chunk_audit_sha256"):
+            raise EvaluationError("chunk audit hash does not match protocol")
+        audit = _read_object(audit_path)
+        try:
+            chunks = audited_pool(chunks, audit, corpus)
+        except (CohortRetrievalError, VariantContractError) as error:
+            raise EvaluationError(str(error)) from error
     queries_path = _required_path(inputs, "queries_path")
     judgments_path = _required_path(inputs, "relevance_judgments_path")
     queries, judgments = _load_queries_and_judgments(queries_path, judgments_path, chunks, metadata_filter)
@@ -149,10 +161,27 @@ def run(
     _snapshot(protocol_path, output / "protocol-snapshot.json")
     _snapshot(queries_path, output / "queries-snapshot.jsonl")
     _snapshot(judgments_path, output / "relevance-judgments-snapshot.jsonl")
+    if audit_path is not None:
+        _snapshot(audit_path, output / "chunk-audit-snapshot.json")
     try:
         results_by_query: dict[str, list[str]] = {}
         records = []
+        failures = []
         retrieval_config = {"embedding": embedding, "metadata_filter": metadata_filter, "ranking": ranking}
+        bundle_contract = {
+            "contract_id": "variant-c-retrieval-bundle-v4",
+            "admitted_retrieval": {**corpus, "embedding_model_name": model, "embedding_model_digest": digest},
+            "metadata_filter": metadata_filter,
+            "ranking": ranking,
+            "record_contract": {
+                "status_requirement": "passed",
+                "required_record_fields": ["results"],
+                "required_result_fields": ["chunk_id"],
+            },
+            "approved_text_sha256": {
+                chunk["chunk_id"]: _hash(chunk["text"].encode("utf-8")) for chunk in chunks
+            },
+        } if audit_path is not None else None
         for query in queries:
             query_text = query["query_text"]
             ranked = rank_hybrid(
@@ -163,12 +192,24 @@ def run(
                 int(ranking["rrf_k"]), int(ranking["top_k"]),
             )
             query_id = str(query["query_id"])
-            results_by_query[query_id] = [str(item["chunk_id"]) for item in ranked]
-            records.append(build_retrieval_record(
+            record = build_retrieval_record(
                 str(corpus["corpus_id"]), retrieval_config, model, digest, query_text,
                 metadata_filter, ranked,
-            ) | {"query_id": query_id})
+            )
+            if bundle_contract is not None:
+                try:
+                    bundle = validate_retrieval_bundle(
+                        bundle_contract, {"id": query_id}, {"candidate_id": query_id}, record, chunks,
+                    )
+                    ranked = bundle["knowledge_items"]
+                except VariantContractError as error:
+                    failures.append({"query_id": query_id, "error": str(error)})
+                    ranked = []
+            results_by_query[query_id] = [str(item["chunk_id"]) for item in ranked]
+            records.append(record | {"query_id": query_id})
         write_retrieval_records(output / "retrieval-records.jsonl", records)
+        if bundle_contract is not None:
+            _write_jsonl(output / "bundle-errors.jsonl", failures)
         k_values = _metric_k_values(_required_object(protocol, "metrics"))
         metrics, rows = compute_metrics(judgments, results_by_query, k_values)
         acceptance = protocol.get("acceptance", {})
@@ -179,9 +220,10 @@ def run(
         if required_hit_at_3 is not None:
             if not isinstance(required_hit_at_3, (int, float)):
                 raise EvaluationError("minimum_hit_at_3 must be numeric")
-            gate = validate_retrieval_gate(metrics, float(required_hit_at_3))
         _write_jsonl(output / "per-query-metrics.jsonl", rows)
         (output / "metrics.json").write_text(json.dumps(metrics, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        if required_hit_at_3 is not None:
+            gate = validate_retrieval_gate(metrics, float(required_hit_at_3))
         manifest = {"schema_version": 1, "status": "passed", "created_at": _timestamp(), "purpose": "development_only", "query_count": len(queries), "corpus_id": corpus["corpus_id"], "embedding_model_name": model, "embedding_model_digest": digest, "metrics": metrics, "gate": gate}
         (output / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         return {"status": "passed", "output": str(output), "query_count": len(queries), "metrics": metrics}

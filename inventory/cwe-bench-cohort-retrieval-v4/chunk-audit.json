@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "purpose": "D-015 four-pair development retrieval only",
+  "scope_sha256": "a8d35048101062dade3b8d6c2faf69d47938516fc86de507cf8ec3bebfc221b9",
+  "screen_manifest_sha256": "b00a0a34dd04d95df25bdace668d8804aa29d52e40c7f41f7d055713adc402ec",
+  "chunks_sha256": "49182b76151ca266106698f2fb0f653ee12fa8e006ad28a9a4fc0eb251ad9375",
+  "documents_sha256": "32caffab77ce753c507c85997ccbd81e65d69acdfaf5c1901a00ff4e2559a856",
+  "target_review_method": "Read exact selected section text and screen target CVE, commit, repository and selected symbol identifiers. Check for target-specific labels or repairs.",
+  "rejected": [
+    {
+      "source_id": "owasp-xss-prevention",
+      "attempt": "20261130T095620182803Z",
+      "reason": "Initial raw keyword screen matched generic maintenance language. Subsequent review was bound to the source hash."
+    }
+  ],
+  "chunks": [
+    {
+      "chunk_id": "chunk-v2:2ac877d7a52bb01984be7b3e68c2eb191990eca824ee64ad5d1bcf78dd80f7dc",
+      "source_id": "mitre-cwe-22",
+      "section_path": [
+        "Description"
+      ],
+      "raw_source_sha256": "654cd4b71d847764fccd8a2e3790931cc4332e80db9708e8a5094921ba017382",
+      "text_sha256": "8a82dec58848b7db2b426d60647693ecb948228f2ff2cf8095af14d7cfb48a77",
+      "decision": "approved",
+      "reviewed_by": "Codex",
+      "reviewed_on": "2026-11-30",
+      "reason": "General restricted-directory definition. No D-015 target identifiers, target fix or benchmark answers identified."
+    },
+    {
+      "chunk_id": "chunk-v2:6c4a419c2bbc0ac2d7faf3b2ba852bbab8cf7c339561a702fb5584244401b583",
+      "source_id": "mitre-cwe-22",
+      "section_path": [
+        "Potential Mitigations"
+      ],
+      "raw_source_sha256": "654cd4b71d847764fccd8a2e3790931cc4332e80db9708e8a5094921ba017382",
+      "text_sha256": "5fc2337b82a0982055eb067533e614e27bf15f0a5ca4a86c22465866d4bc7ed9",
+      "decision": "approved",
+      "reviewed_by": "Codex",
+      "reviewed_on": "2026-11-30",
+      "reason": "Generic validation, canonicalization, boundaries and privilege reduction. The fixed wording is general. No D-015 target identifiers, target fix or benchmark answers identified."
+    },
+    {
+      "chunk_id": "chunk-v2:813eb5bb9a317d005a818deb092da6431ebf831652bf0b983dc173bd7ff442f1",
+      "source_id": "mitre-cwe-78",
+      "section_path": [
+        "Description"
+      ],
+      "raw_source_sha256": "b38b387a7c2f7b0b2bdb0797ece039ba2eb98ea6bb78cccba5a5c903413d2a14",
+      "text_sha256": "fcd7e8c563367a055f1d2d5ae246792881d740ca5e7409bb8515c5002bc50b76",
+      "decision": "approved",
+      "reviewed_by": "Codex",
+      "reviewed_on": "2026-11-30",
+      "reason": "General command construction and neutralization definition. No D-015 target identifiers, target fix or benchmark answers identified."
+    },
+    {
+      "chunk_id": "chunk-v2:ab40641262c98929166e196cb6441cbacf8685e791ef18dfb27f3fa849f136f1",
+      "source_id": "mitre-cwe-78",
+      "section_path": [
+        "Potential Mitigations"
+      ],
+      "raw_source_sha256": "b38b387a7c2f7b0b2bdb0797ece039ba2eb98ea6bb78cccba5a5c903413d2a14",
+      "text_sha256": "6989c0fdaeb651bd9a387820bab3c3e9470dd32f9d5441ae8b75e0ed85c91a2b",
+      "decision": "approved",
+      "reviewed_by": "Codex",
+      "reviewed_on": "2026-11-30",
+      "reason": "General APIs, structured arguments, validation and limits on operating-system privileges. No D-015 target identifiers, target fix or benchmark answers identified."
+    },
+    {
+      "chunk_id": "chunk-v2:a931117f936cc17a568f2e8711b9d10fbbdf32c9b8b9db3e57cdc893de80bcbc",
+      "source_id": "mitre-cwe-79",
+      "section_path": [
+        "Description"
+      ],
+      "raw_source_sha256": "32f166907dafb1c2cb71b4a48bb672547a308e06595b33fad4be9123a8db534b",
+      "text_sha256": "b5c73770285defd63c8a24d811f8411fe77681f687750d535883d267fc6b38db",
+      "decision": "approved",
+      "reviewed_by": "Codex",
+      "reviewed_on": "2026-11-30",
+      "reason": "General browser output neutralization definition. No D-015 target identifiers, target fix or benchmark answers identified."
+    },
+    {
+      "chunk_id": "chunk-v2:7421ef67a052655113709603f8d2fec6c5ed208e9af0401e96af59efa5bb6c22",
+      "source_id": "mitre-cwe-79",
+      "section_path": [
+        "Potential Mitigations"
+      ],
+      "raw_source_sha256": "32f166907dafb1c2cb71b4a48bb672547a308e06595b33fad4be9123a8db534b",
+      "text_sha256": "f0dff94161740766d5e42a5316e6482da6f89d3e3014d10b25e38eabd9248b2b",
+      "decision": "approved",
+      "reviewed_by": "Codex",
+      "reviewed_on": "2026-11-30",
+      "reason": "Context-specific encoding and defense-in-depth guidance for web output. No D-015 target identifiers, target fix or benchmark answers identified."
+    },
+    {
+      "chunk_id": "chunk-v2:87938af149e6cd077996863399ea154ec835cb3fd7834b703f245950a050d59f",
+      "source_id": "mitre-cwe-94",
+      "section_path": [
+        "Description"
+      ],
+      "raw_source_sha256": "fdbcbfe5a7e11d07fb0faaf3a0297ae5253337d9173160aaf644708ebb6b84e9",
+      "text_sha256": "e3de7424573c5918a0facdd3a3de4abdb7b6dd8e2a9d92162783ff72024c832d",
+      "decision": "approved",
+      "reviewed_by": "Codex",
+      "reviewed_on": "2026-11-30",
+      "reason": "General code construction and neutralization definition. No D-015 target identifiers, target fix or benchmark answers identified."
+    },
+    {
+      "chunk_id": "chunk-v2:d933b97a3d47bafa047d24b18719e97a75b2143c61e001e79b29cce19d8f4ae6",
+      "source_id": "mitre-cwe-94",
+      "section_path": [
+        "Potential Mitigations"
+      ],
+      "raw_source_sha256": "fdbcbfe5a7e11d07fb0faaf3a0297ae5253337d9173160aaf644708ebb6b84e9",
+      "text_sha256": "e977ac3bbd320e2232bfc3499344e432c26309a4b637ae845faf5f78857eb8de",
+      "decision": "approved",
+      "reviewed_by": "Codex",
+      "reviewed_on": "2026-11-30",
+      "reason": "General refactoring, restricted constructs and containment guidance. No D-015 target identifiers, target fix or benchmark answers identified."
+    },
+    {
+      "chunk_id": "chunk-v2:ef5a4de0866a782112b322aa5d16b4805a8e024e6a06014c721655ad50d09ee4",
+      "source_id": "owasp-command-injection-defense",
+      "section_path": [
+        "Primary Defenses",
+        "Defense Option 1: Avoid calling OS commands directly"
+      ],
+      "raw_source_sha256": "b497005071ae30fce01d1e911a4a7ee5375157496b92b8f1a497b3224fb32d6d",
+      "text_sha256": "58578bf9c01a832ad98c1dd9f74d9051e04cb0c476ced691d15b5f6de5abf6bc",
+      "decision": "approved",
+      "reviewed_by": "Codex",
+      "reviewed_on": "2026-11-30",
+      "reason": "General preference for direct library functions. No D-015 target identifiers, target fix or benchmark answers identified."
+    },
+    {
+      "chunk_id": "chunk-v2:5d21dfed4631c98a8fd8155c68a739be890a596713a31cbfbac16bde7a7c0c17",
+      "source_id": "owasp-command-injection-defense",
+      "section_path": [
+        "Primary Defenses",
+        "Defense option 3: Parameterization in conjunction with Input Validation"
+      ],
+      "raw_source_sha256": "b497005071ae30fce01d1e911a4a7ee5375157496b92b8f1a497b3224fb32d6d",
+      "text_sha256": "c09ea78a259ccca28f617ea7c6beb2af4bacba6aa529f07e06765bed8e5c2a2c",
+      "decision": "approved",
+      "reviewed_by": "Codex",
+      "reviewed_on": "2026-11-30",
+      "reason": "Defensive separation of command and data with validation, including limits of argument separation. No D-015 target identifiers, target fix or benchmark answers identified."
+    },
+    {
+      "chunk_id": "chunk-v2:cca9fe6c096d19b1cacacd34384f88677d3e92e7da3a441df778d58abfde527a",
+      "source_id": "owasp-xss-prevention",
+      "section_path": [
+        "XSS Defense Philosophy"
+      ],
+      "raw_source_sha256": "e4bbeced6010bb9029061910e97f01f4391cb8b89d1a0f31a390ca5a00a5e9a8",
+      "text_sha256": "a11d89db417a72d558720e0d1f174c6e6e966f22117e10abe566881bf47667a3",
+      "decision": "approved",
+      "reviewed_by": "Codex",
+      "reviewed_on": "2026-11-30",
+      "reason": "General context-appropriate encoding, safe APIs and sanitized HTML handling. No D-015 target identifiers, target fix or benchmark answers identified."
+    },
+    {
+      "chunk_id": "chunk-v2:4075cb997da87e4b1e8eb6c95b9fb45f28723d6a40e795b35c7bb77cbeac2932",
+      "source_id": "owasp-xss-prevention",
+      "section_path": [
+        "HTML Sanitization"
+      ],
+      "raw_source_sha256": "e4bbeced6010bb9029061910e97f01f4391cb8b89d1a0f31a390ca5a00a5e9a8",
+      "text_sha256": "c0f753e79c30ea3711820c30f51c4bda2610c6f23b3f8314608306d18c895caa",
+      "decision": "approved",
+      "reviewed_by": "Codex",
+      "reviewed_on": "2026-11-30",
+      "reason": "Generic rich-text handling and sanitizer integrity. The patch wording concerns library maintenance. No D-015 target identifiers, target fix or benchmark answers identified."
+    }
+  ]
+}
