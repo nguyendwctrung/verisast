@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "decision": "OD-006",
+  "dataset": "cwe-bench",
+  "mode": "partial",
+  "runtime": "colab-linux-x64",
+  "build_mode": "manual",
+  "od002_sha256": "d4ab2304967f04343029cb8f3357fa45fa7ab48f358f820e475124ee458d04eb",
+  "windows_registration_sha256": "4810ef7a94cc5f73cbe126048b87fad943d987c44c517aac01b3e8d790b28c71",
+  "codeql_bundle_url": "https://github.com/github/codeql-action/releases/download/codeql-bundle-v2.27.0/codeql-bundle-linux64.tar.gz",
+  "repetitions": {
+    "A": 2,
+    "B": 3,
+    "C": 3
+  },
+  "codeql_bundle_sha256": "8e870433e5c80d0e916c3c1aa9005fc88aab990bcdcc649fade9dfc4d7e94305",
+  "ollama_version": "0.40.10",
+  "ollama_archive_sha256": "1e8ad2d2a394efdd235bee74deec237badd95142ffba77588140ab2a9ecec227",
+  "purpose": "D-015 manual feasibility and technical partial A/B/C only",
+  "toolchain": {
+    "jdk_version": "8u202",
+    "mvn_version": "3.5.0"
+  },
+  "toolchain_archives": {
+    "jdk-8u202-linux-x64.tar.gz": "9a5c32411a6a06e22b69c495b7975034409fa1652d03aeb8eb5b6f59fd4594e0",
+    "apache-maven-3.5.0-bin.tar.gz": "beb91419245395bd69a4a6edad5ca3ec1a8b64e41457672dc687c173a495f034"
+  },
+  "build_info_sha256": "8b46190cf5f5f35cbb873df8ba073dcf663b2a37d5fa8473719ab80a26e3e9e9",
+  "commands": {
+    "codehaus-plexus__plexus-utils_CVE-2022-4244_3.0.23": "mvn -B -DskipTests clean compile",
+    "apache__activemq_CVE-2014-3576_5.10.1": "mvn -B -DskipTests clean compile",
+    "OWASP__json-sanitizer_CVE-2020-13973_1.2.0": "mvn -B -DskipTests clean compile",
+    "asf__commons-text_CVE-2022-42889_1.9": "mvn -B -DskipTests clean compile"
+  }
+}
