@@ -51,3 +51,44 @@ def test_csv_reports_reference_run_manifest(tmp_path: Path) -> None:
     assert "peak_ram_mb" in headers
     assert "peak_vram_mb" in headers
     assert "retrieval_seconds" in headers
+
+
+def test_zero_f1_with_errors_in_owasp_and_group_metrics():
+    from experiment_report import evaluate_variants
+
+    units = [
+        {"test_id": "positive", "cwe": 22, "vulnerable": True},
+        {"test_id": "negative", "cwe": 22, "vulnerable": False},
+    ]
+    findings = [{"id": "only-fp", "test_id": "negative", "cwes": [22]}]
+    verdicts = {"only-fp": {"effective_verdict": "UNCERTAIN"}}
+    results = evaluate_variants("owasp", units, findings, verdicts, verdicts)
+    assert results["A"]["overall"]["f1"] == 0.0
+    assert results["B"]["by_cwe"]["22"]["f1"] == 0.0
+    assert evaluate_variants("owasp", [], [], {}, {})["A"]["overall"]["f1"] is None
+
+
+def test_score_artifacts_reconcile_traces_and_show_missing_ratios(tmp_path):
+    import csv
+    from xml.etree import ElementTree
+
+    from experiment_report import evaluate_variants
+    from score_artifacts import write_score_artifacts
+
+    units = [{"test_id": "positive", "cwe": 22, "vulnerable": True}]
+    findings = [{"id": "alert", "test_id": "positive", "cwes": [22]}]
+    retained = {"alert": {"effective_verdict": "UNCERTAIN"}}
+    suppressed = {"alert": {"effective_verdict": "FALSE_POSITIVE", "error": None}}
+    results = evaluate_variants("owasp", units, findings, retained, suppressed)
+    write_score_artifacts(tmp_path, "owasp", results, {"B": retained, "C": suppressed})
+    with (tmp_path / "abc-unit-scores.csv").open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    assert [(row["variant"], row["outcome"]) for row in rows] == [
+        ("A", "TP"), ("B", "TP"), ("C", "FN"),
+    ]
+    assert "FALSE_POSITIVE" in rows[2]["candidate_verdicts"]
+    for file in ("abc-confusion-counts.svg", "abc-precision-recall-f1.svg"):
+        root = ElementTree.parse(tmp_path / file).getroot()
+        assert root.tag.endswith("svg")
+        assert any("Matplotlib" in (node.text or "") for node in root.iter())
+    assert "N/A" in (tmp_path / "abc-precision-recall-f1.svg").read_text(encoding="utf-8")

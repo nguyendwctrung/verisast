@@ -28,10 +28,7 @@ def score(units: list[dict[str, object]], findings: list[dict[str, object]]) -> 
         outcome = "tp" if positive and found else "fn" if positive else "fp" if found else "tn"
         counts[outcome] += 1
         matches.append({**unit, "candidate_ids": found, "outcome": outcome.upper()})
-    tp, fp, tn, fn = (counts[name] for name in ("tp", "fp", "tn", "fn"))
-    precision = tp / (tp + fp) if tp + fp else None
-    recall = tp / (tp + fn) if tp + fn else None
-    return {"matching_policy": "owasp-testcase-cwe-any-finding-v2", "matches": matches, "overall": {**counts, "precision": precision, "recall": recall, "f1": 2 * precision * recall / (precision + recall) if precision is not None and recall is not None and precision + recall else None, "fpr": fp / (fp + tn) if fp + tn else None}}
+    return {"matching_policy": "owasp-testcase-cwe-any-finding-v2", "matches": matches, "overall": metrics_from_counts(counts)}
 
 
 def score_cwe_bench(
@@ -70,7 +67,7 @@ def score_cwe_bench(
     return {
         "matching_policy": "cwe-bench-target-cve-revision-cwe-path-v1",
         "matches": matches,
-        "overall": _metrics(counts),
+        "overall": metrics_from_counts(counts),
         "pair_count": len(complete_pairs),
         "pair_accuracy": pair_accuracy,
     }
@@ -122,7 +119,7 @@ def _finding_matches_cwe_bench_unit(finding: dict[str, object], unit: dict[str, 
                for location_path, line in locations for item in ranges)
 
 
-def _metrics(counts: dict[str, int]) -> dict[str, object]:
+def metrics_from_counts(counts: dict[str, int]) -> dict[str, object]:
     tp, fp, tn, fn = (counts[name] for name in ("tp", "fp", "tn", "fn"))
     precision = tp / (tp + fp) if tp + fp else None
     recall = tp / (tp + fn) if tp + fn else None
@@ -130,8 +127,7 @@ def _metrics(counts: dict[str, int]) -> dict[str, object]:
         **counts,
         "precision": precision,
         "recall": recall,
-        "f1": 2 * precision * recall / (precision + recall)
-        if precision is not None and recall is not None and precision + recall else None,
+        "f1": 2 * tp / (2 * tp + fp + fn) if 2 * tp + fp + fn else None,
         "fpr": fp / (fp + tn) if fp + tn else None,
     }
 

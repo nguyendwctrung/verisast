@@ -4,7 +4,7 @@ import csv
 import json
 from pathlib import Path
 
-from evaluate import score, score_cwe_bench
+from evaluate import metrics_from_counts, score, score_cwe_bench
 
 
 class ReportError(ValueError):
@@ -55,15 +55,7 @@ def _group_metrics(result: dict[str, object]) -> None:
         key = str(row["cwe"])
         counts = counts_by_cwe.setdefault(key, {name: 0 for name in ("tp", "fp", "tn", "fn")})
         counts[str(row["outcome"]).lower()] += 1
-    by_cwe = {}
-    for key, counts in sorted(counts_by_cwe.items(), key=lambda item: int(item[0])):
-        tp, fp, tn, fn = (counts[name] for name in ("tp", "fp", "tn", "fn"))
-        precision = tp / (tp + fp) if tp + fp else None
-        recall = tp / (tp + fn) if tp + fn else None
-        by_cwe[key] = {**counts, "precision": precision, "recall": recall,
-                       "f1": 2 * precision * recall / (precision + recall)
-                       if precision is not None and recall is not None and precision + recall else None,
-                       "fpr": fp / (fp + tn) if fp + tn else None}
+    by_cwe = {key: metrics_from_counts(counts_by_cwe[key]) for key in sorted(counts_by_cwe, key=int)}
     result["by_cwe"] = by_cwe
     macro = {}
     for metric in ("precision", "recall", "f1", "fpr"):
