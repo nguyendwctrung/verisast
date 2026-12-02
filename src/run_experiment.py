@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import re
 import secrets
 import subprocess
 import sys
@@ -24,6 +25,77 @@ def _load_manifest(path: Path) -> dict[str, object]:
     if not isinstance(payload, dict) or payload.get("schema_version") != 1:
         raise ExperimentError("experiment manifest must be a schema-version-1 object")
     return payload
+
+
+def inspect_experiment(
+    args: argparse.Namespace, *, probe_runtime: bool = True, portable: bool = False,
+) -> tuple[dict, dict[str, Path], dict]:
+    """Check registered inputs and approvals without allocating a run."""
+    manifest = _load_manifest(args.manifest)
+    if args.mode and args.mode != manifest.get("mode"):
+        raise ExperimentError("--mode differs from the frozen experiment manifest")
+    selected = dict(manifest)
+    if args.dataset == "owasp":
+        selected.pop("cwe_bench", None)
+    elif args.dataset == "cwe-bench":
+        selected.pop("owasp", None)
+    roots = args.source_root
+    contract_paths = _contracts(args.retrieval_contracts)
+    gate_issues: list[str] = []
+    gates = _gate_status(args.gate_evidence, (
+        args.dataset, str(selected["mode"]),
+        {"manifest": args.manifest, "reviewed_units": args.reviewed_units,
+         "feasibility": args.feasibility_manifest, "retrieval_contracts": args.retrieval_contracts,
+         "scan_config": args.scan_config, "inference_config": args.inference_config, "prompt": args.prompt},
+        contract_paths,
+    ), gate_issues, require_decisions=portable)
+    result = preflight(
+        selected,
+        roots / "owasp-benchmark-java-v1.2" if "owasp" in selected else None,
+        roots / "owasp-benchmark-java-v1.2" / "expectedresults-1.2.csv" if "owasp" in selected else None,
+        roots / "cwe-bench-java-120" if "cwe_bench" in selected else None,
+        roots / "cwe-bench-java" if "cwe_bench" in selected else None,
+        approvals=gates,
+    )
+    result["issues"].extend(gate_issues)
+    if "cwe_bench" in selected:
+        if args.reviewed_units is None or not args.reviewed_units.is_file():
+            result["issues"].append("reviewed CWE-Bench evaluation units are missing (--reviewed-units)")
+        else:
+            try:
+                units = json.loads(args.reviewed_units.read_text(encoding="utf-8"))
+                source_specs = selected_sources(selected, "cwe-bench", roots)
+                slugs = sorted({str(item["slug"]) for item in source_specs})
+                validate_reviewed_units(units, slugs)
+                result["issues"].extend(verify_reviewed_unit_provenance(
+                    units, roots / "cwe-bench-java-120", roots / "cwe-bench-java"))
+            except (ExperimentError, ValueError, OSError) as error:
+                result["issues"].append(f"reviewed CWE-Bench units invalid: {error}")
+    if args.feasibility_manifest is None or not args.feasibility_manifest.is_file():
+        result["issues"].append("CodeQL feasibility manifest is missing (--feasibility-manifest)")
+    else:
+        result["issues"].extend(_feasibility_issues(
+            args.feasibility_manifest, selected, args.dataset, roots, portable=portable))
+    required_cwes = _required_cwes(selected, args.dataset, roots)
+    if not contract_paths:
+        result["issues"].append("admitted retrieval contracts are missing (--retrieval-contracts)")
+    result["issues"].extend(_contract_issues(contract_paths, required_cwes, (
+        args.dataset, str(selected["mode"]),
+        {"manifest": args.manifest, "reviewed_units": args.reviewed_units,
+         "feasibility": args.feasibility_manifest, "scan_config": args.scan_config},
+        selected.get("cwe_bench", {}).get("selected_slugs", []),
+    )))
+    contract_paths = {cwe: path for cwe, path in contract_paths.items() if cwe in required_cwes}
+    for label, path in (("scan config", args.scan_config),
+                        ("inference config", args.inference_config), ("prompt", args.prompt)):
+        if not path.is_file():
+            result["issues"].append(f"{label} is missing: {path}")
+    if probe_runtime and not result["issues"]:
+        result["issues"].extend(_runtime_issues(args.scan_config, args.inference_config))
+    result["ready"] = not result["issues"]
+    result["dataset"] = args.dataset
+    result["manifest"] = str(args.manifest.resolve())
+    return selected, contract_paths, result
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -58,74 +130,15 @@ def main(argv: list[str] | None = None) -> int:
             result = prepare_cwe_bench(args.source_root / "cwe-bench-java-120", target)
             result["output"] = str(target)
         else:
-            manifest = _load_manifest(args.manifest)
-            if args.mode and args.mode != manifest.get("mode"):
-                raise ExperimentError("--mode differs from the frozen experiment manifest")
-            selected = dict(manifest)
-            if args.dataset == "owasp":
-                selected.pop("cwe_bench", None)
-            elif args.dataset == "cwe-bench":
-                selected.pop("owasp", None)
-            roots = args.source_root
-            contract_paths = _contracts(args.retrieval_contracts)
-            gate_issues: list[str] = []
-            gates = _gate_status(args.gate_evidence, (
-                args.dataset, str(selected["mode"]),
-                {"manifest": args.manifest, "reviewed_units": args.reviewed_units,
-                 "feasibility": args.feasibility_manifest, "retrieval_contracts": args.retrieval_contracts,
-                 "scan_config": args.scan_config, "inference_config": args.inference_config, "prompt": args.prompt},
-                contract_paths,
-            ), gate_issues)
-            result = preflight(
-                selected,
-                roots / "owasp-benchmark-java-v1.2" if "owasp" in selected else None,
-                roots / "owasp-benchmark-java-v1.2" / "expectedresults-1.2.csv" if "owasp" in selected else None,
-                roots / "cwe-bench-java-120" if "cwe_bench" in selected else None,
-                roots / "cwe-bench-java" if "cwe_bench" in selected else None,
-                approvals=gates,
-            )
-            result["issues"].extend(gate_issues)
-            if "cwe_bench" in selected:
-                if args.reviewed_units is None or not args.reviewed_units.is_file():
-                    result["issues"].append("reviewed CWE-Bench evaluation units are missing (--reviewed-units)")
-                else:
-                    try:
-                        units = json.loads(args.reviewed_units.read_text(encoding="utf-8"))
-                        source_specs = selected_sources(selected, "cwe-bench", roots)
-                        slugs = sorted({str(item["slug"]) for item in source_specs})
-                        validate_reviewed_units(units, slugs)
-                        result["issues"].extend(verify_reviewed_unit_provenance(
-                            units, roots / "cwe-bench-java-120", roots / "cwe-bench-java"))
-                    except (ExperimentError, ValueError, OSError) as error:
-                        result["issues"].append(f"reviewed CWE-Bench units invalid: {error}")
-            if args.feasibility_manifest is None or not args.feasibility_manifest.is_file():
-                result["issues"].append("CodeQL feasibility manifest is missing (--feasibility-manifest)")
-            else:
-                result["issues"].extend(_feasibility_issues(args.feasibility_manifest, selected, args.dataset, roots))
-            required_cwes = _required_cwes(selected, args.dataset, roots)
-            if not contract_paths:
-                result["issues"].append("admitted retrieval contracts are missing (--retrieval-contracts)")
-            result["issues"].extend(_contract_issues(contract_paths, required_cwes, (
-                args.dataset, str(selected["mode"]),
-                {"manifest": args.manifest, "reviewed_units": args.reviewed_units,
-                 "feasibility": args.feasibility_manifest, "scan_config": args.scan_config},
-                selected.get("cwe_bench", {}).get("selected_slugs", []),
-            )))
-            contract_paths = {cwe: path for cwe, path in contract_paths.items() if cwe in required_cwes}
-            for label, path in (("scan config", args.scan_config),
-                                ("inference config", args.inference_config), ("prompt", args.prompt)):
-                if not path.is_file():
-                    result["issues"].append(f"{label} is missing: {path}")
-            if not result["issues"]:
-                result["issues"].extend(_runtime_issues(args.scan_config, args.inference_config))
-            result["ready"] = not result["issues"]
-            result["dataset"] = args.dataset
-            result["manifest"] = str(args.manifest.resolve())
+            selected, contract_paths, result = inspect_experiment(args)
             if args.action == "run" and not result["ready"]:
                 print(json.dumps(result, indent=2))
                 return 2
             if args.action == "run":
-                result = execute(selected, args.manifest, args.dataset, roots,
+                scan_profile = json.loads(args.scan_config.read_text(encoding="utf-8"))
+                if scan_profile.get("build_mode") != "manual":
+                    raise ExperimentError("new experiments require a registered CodeQL manual profile")
+                result = execute(selected, args.manifest, args.dataset, args.source_root,
                                  args.output_dir, args.result_name, args.scan_config,
                                  args.inference_config, args.prompt, contract_paths,
                                  args.reviewed_units)
@@ -138,6 +151,7 @@ def main(argv: list[str] | None = None) -> int:
 
 def _gate_status(
     path: Path | None, scoped_inputs: ScopedInputs | None = None, issues: list[str] | None = None,
+    *, require_decisions: bool = False,
 ) -> dict[str, bool]:
     denied = {"OD-002": False, "OD-006": False}
     if path is None:
@@ -175,6 +189,10 @@ def _gate_status(
             source = path.parent / source
         status[name] = source.is_file() and hashlib.sha256(source.read_bytes()).hexdigest() == expected_hash
     decisions = Path(__file__).resolve().parent.parent / ".agent" / "planning" / "OPEN_DECISIONS.md"
+    if require_decisions and not decisions.is_file():
+        if issues is not None:
+            issues.append("legacy gate requires a bundled decision snapshot")
+        return denied
     if decisions.is_file():
         active = decisions.read_text(encoding="utf-8").split("## Resolved decisions", 1)[0]
         for name in status:
@@ -215,7 +233,8 @@ def _required_cwes(manifest: dict[str, object], dataset: str, roots: Path) -> se
     return required
 
 
-def _feasibility_issues(path: Path, manifest: dict[str, object], dataset: str, roots: Path) -> list[str]:
+def _feasibility_issues(path: Path, manifest: dict[str, object], dataset: str, roots: Path,
+                        *, portable: bool = False) -> list[str]:
     payload = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(payload, dict) or not isinstance(payload.get("sources"), list):
         return ["CodeQL feasibility manifest must list sources"]
@@ -235,6 +254,9 @@ def _feasibility_issues(path: Path, manifest: dict[str, object], dataset: str, r
         evidence = item.get("evidence_path")
         expected_hash = item.get("sha256")
         evidence_path = Path(evidence) if isinstance(evidence, str) else None
+        if portable and (evidence_path is None or evidence_path.is_absolute() or "\\" in evidence or ":" in evidence):
+            issues.append(f"portable feasibility requires a relative evidence path: {source['slug']}/{source['role']}")
+            continue
         if evidence_path is not None and not evidence_path.is_absolute():
             evidence_path = path.parent / evidence_path
         if (evidence_path is None or not evidence_path.is_file() or not isinstance(expected_hash, str)
@@ -243,7 +265,15 @@ def _feasibility_issues(path: Path, manifest: dict[str, object], dataset: str, r
             continue
         try:
             scan_record = json.loads(evidence_path.read_text(encoding="utf-8"))
-            if scan_record.get("status") != "complete" or Path(str(scan_record.get("source", ""))).resolve() != Path(source["path"]).resolve():
+            if portable:
+                revision = item.get("revision")
+                if (not isinstance(revision, str) or not re.fullmatch("[0-9a-f]{40}", revision)
+                        or scan_record.get("source_revision") != revision
+                        or source["revision"] is not None and source["revision"] != revision):
+                    issues.append(f"portable feasibility revision differs: {source['slug']}/{source['role']}")
+            if scan_record.get("status") != "complete" or (
+                not portable and Path(str(scan_record.get("source", ""))).resolve() != Path(source["path"]).resolve()
+            ):
                 issues.append(f"CodeQL feasibility scan differs from source: {source['slug']}/{source['role']}")
         except (OSError, ValueError, TypeError):
             issues.append(f"CodeQL feasibility scan is invalid: {source['slug']}/{source['role']}")

@@ -107,8 +107,13 @@ def test_scoped_gate_accepts_both_decisions_while_global_od002_is_open(scoped):
     assert issues == []
 
 
-def test_legacy_gate_still_requires_project_wide_od002_closure(scoped):
+def test_legacy_gate_still_requires_project_wide_od002_closure(scoped, tmp_path, monkeypatch):
     write, gate, paths, contracts = scoped
+    checkout = tmp_path / "fixture-checkout"
+    decisions = checkout / ".agent" / "planning" / "OPEN_DECISIONS.md"
+    decisions.parent.mkdir(parents=True)
+    decisions.write_text("| OD-002 | Open |\n", encoding="utf-8")
+    monkeypatch.setattr("run_experiment.__file__", str(checkout / "src/run_experiment.py"))
     approval = gate["approval"]
     payload = {key: {"status": "accepted", "evidence_path": approval["path"], "sha256": approval["sha256"]}
                for key in ("OD-002", "OD-006")}
@@ -128,7 +133,7 @@ def test_cli_routes_accepted_scope_to_preflight(scoped, monkeypatch, capsys):
     monkeypatch.setattr("run_experiment.preflight", preflight)
     monkeypatch.setattr("run_experiment.validate_reviewed_units", lambda *_: None)
     monkeypatch.setattr("run_experiment.verify_reviewed_unit_provenance", lambda *_: [])
-    monkeypatch.setattr("run_experiment._feasibility_issues", lambda *_: [])
+    monkeypatch.setattr("run_experiment._feasibility_issues", lambda *_, **kwargs: [])
     monkeypatch.setattr("run_experiment._required_cwes", lambda *_: {"22", "78", "79", "94"})
     monkeypatch.setattr("run_experiment._contract_issues", lambda *_: [])
     monkeypatch.setattr("run_experiment._runtime_issues", lambda *_: [])
