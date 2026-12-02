@@ -44,11 +44,15 @@ def verified_local_model(monkeypatch) -> None:
 def test_b_runner_uses_empty_knowledge_bundle(tmp_path: Path) -> None:
     findings, contexts, prompt, config, manifest = _inputs(tmp_path)
 
-    result = run_paired(findings, contexts, prompt, config, tmp_path / "b-run", "B", None, paired_manifest_path=manifest)
+    events = []
+    result = run_paired(findings, contexts, prompt, config, tmp_path / "b-run", "B", None,
+                        paired_manifest_path=manifest, progress=events.append)
 
     request = json.loads((tmp_path / "b-run" / "requests" / "candidate-1.json").read_text(encoding="utf-8"))
     assert result["variant"] == "B"
     assert request["retrieved_knowledge"] == []
+    assert events == [{"completed": 1, "total": 1, "uncertain": 1,
+                       "errors": 1, "retrieval_errors": 0}]
 
 
 def test_c_runner_writes_validated_retrieval_evidence(tmp_path: Path) -> None:

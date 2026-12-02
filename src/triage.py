@@ -3,6 +3,7 @@ import hashlib
 import json
 import re
 import time
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -97,6 +98,7 @@ def run_paired(
     retrieval_contract_paths: dict[int, Path] | None = None,
     cohort_source_key: str | None = None,
     show_progress: bool = False,
+    progress: Callable[[dict[str, int]], None] | None = None,
 ) -> dict[str, object]:
     """Prepare one neutral paired B/C run and preserve retrieval failures."""
     if output.exists():
@@ -161,6 +163,18 @@ def run_paired(
     rows = []
     retrieval_rows = []
     retrieval_errors = []
+    uncertain_count = error_count = 0
+
+    def record(row: dict) -> None:
+        nonlocal uncertain_count, error_count
+        rows.append(row)
+        uncertain_count += row.get("effective_verdict") == "UNCERTAIN"
+        error_count += bool(row.get("error"))
+        if progress:
+            progress({"completed": len(rows), "total": len(findings),
+                      "uncertain": uncertain_count, "errors": error_count,
+                      "retrieval_errors": len(retrieval_errors)})
+
     if show_progress:
         print(f"Variant {variant}: {len(findings)} candidates", flush=True)
     for index, finding in enumerate(findings, start=1):
@@ -169,7 +183,7 @@ def run_paired(
             print(f"Variant {variant}: candidate {index}/{len(findings)} | {candidate_id}", flush=True)
         context = contexts.get(candidate_id)
         if context is None:
-            rows.append({"candidate_id": candidate_id, "effective_verdict": "UNCERTAIN", "error": "missing_context"})
+            record({"candidate_id": candidate_id, "effective_verdict": "UNCERTAIN", "error": "missing_context"})
             continue
         knowledge = []
         retrieval_seconds = None
@@ -191,8 +205,8 @@ def run_paired(
                 if ranked_results is not None:
                     row["retrieval_error"]["ranked_results"] = ranked_results
                 row["retrieval_seconds"] = round(time.monotonic() - retrieval_started, 6)
-                rows.append(row)
                 retrieval_errors.append(row)
+                record(row)
                 continue
         guards = {str(item["id"]): item for item in context.get("guards", []) if isinstance(item, dict) and isinstance(item.get("id"), str)}
         request = _neutral_candidate_request(template, schema, finding, context, guards, _guard_packet(context, guards), {"temperature": 0}, knowledge)
@@ -207,10 +221,10 @@ def run_paired(
             line_ids = {str(line["id"]) for line in context["lines"] if isinstance(line, dict) and isinstance(line.get("id"), str)}
             knowledge_ids = {str(item["knowledge_id"]) for item in knowledge if isinstance(item, dict) and isinstance(item.get("knowledge_id"), str)}
             verdict = check(str(decoded["response"]), line_ids, knowledge_ids, guards)
-            rows.append({"candidate_id": candidate_id, "effective_verdict": verdict.effective, "reported_verdict": verdict.reported, "error": verdict.error,
+            record({"candidate_id": candidate_id, "effective_verdict": verdict.effective, "reported_verdict": verdict.reported, "error": verdict.error,
                          "retrieval_seconds": retrieval_seconds})
         except OllamaError as error:
-            rows.append({"candidate_id": candidate_id, "effective_verdict": "UNCERTAIN", "error": f"transport:{error}",
+            record({"candidate_id": candidate_id, "effective_verdict": "UNCERTAIN", "error": f"transport:{error}",
                          "retrieval_seconds": retrieval_seconds})
     (output / "verdicts.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
     if variant == "C":
