@@ -4,9 +4,11 @@ import csv
 import hashlib
 import json
 import time
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 
+from colab_stages import StageStore
 from context import build as build_context
 from context import write as write_context
 from evaluate import _finding_matches_cwe_bench_unit, score, score_cwe_bench
@@ -14,9 +16,11 @@ from experiment import read_labels, sha256, validate_reviewed_units
 from experiment_report import evaluate_variants, model_usage, write_reports
 from experiment_resources import ResourceMonitor
 from experiment_runner import allocate_run
+from manual_build import manual_command
 from paired_manifest import create as create_paired_manifest
 from sarif import normalize, write as write_findings
 from scan import run as scan_source
+from scan import covered_files
 from score_artifacts import write_score_artifacts
 from stability import compare_deterministic_repetitions
 from triage import run_paired
@@ -78,15 +82,31 @@ def _selection(manifest: dict[str, object], source: dict[str, object],
     return findings
 
 
+def manual_sources(manifest: dict, dataset: str, source_root: Path, scan_config: dict) -> list[dict]:
+    """Resolve a registered manual command for every selected source."""
+    sources = selected_sources(manifest, dataset, source_root)
+    for source in sources:
+        revision = _git_revision(Path(source["path"]))
+        source_id = f"{source['slug']}/{source['role']}"
+        if source["revision"] is not None and source["revision"] != revision:
+            raise ExecutionError(f"source revision mismatch: {source_id}")
+        source["build_command"] = manual_command(scan_config, source_id, revision)
+        source["revision"] = revision
+    return sources
+
+
 def execute(
     manifest: dict[str, object], manifest_path: Path, dataset: str, source_root: Path,
     output_dir: Path, result_name: str, scan_config_path: Path, inference_config_path: Path,
     prompt_path: Path, retrieval_contracts: dict[str, Path],
     reviewed_units_path: Path | None,
+    *,
+    progress: Callable[[dict[str, object]], None] | None = None,
 ) -> dict[str, object]:
     """Execute only after external preflight and gate review have passed."""
-    sources = selected_sources(manifest, dataset, source_root)
     scan_config = json.loads(scan_config_path.read_text(encoding="utf-8"))
+    sources = (manual_sources(manifest, dataset, source_root, scan_config) if "build_mode" in scan_config
+               else selected_sources(manifest, dataset, source_root))
     inference_config = json.loads(inference_config_path.read_text(encoding="utf-8"))
     cwe_units = json.loads(reviewed_units_path.read_text(encoding="utf-8")) if reviewed_units_path else []
     if any(source["dataset"] == "cwe-bench" for source in sources):
@@ -114,7 +134,8 @@ def execute(
     monitor.start()
     try:
         outcomes = _execute_sources(run, manifest, sources, source_root, scan_config,
-                                    inference_config_path, prompt_path, retrieval_contracts, cwe_units)
+                                    inference_config_path, prompt_path, retrieval_contracts, cwe_units,
+                                    progress)
         resources = monitor.stop()
         manifest_record["status"] = "completed"
         manifest_record["sources"] = outcomes["sources"]
@@ -150,11 +171,220 @@ def execute(
     return {"status": "completed", "run_directory": str(run), "run_id": run.name}
 
 
+def prepare_baseline(
+    root: Path, manifest: dict, source: dict, scan_config: dict, units: list[dict],
+    progress: Callable[[dict[str, object]], None] | None = None,
+) -> tuple[list[dict], dict]:
+    """Create and verify the repeated A inputs before model execution."""
+    dataset, slug, role = source["dataset"], source["slug"], source["role"]
+    required = []
+    if "build_command" in source:
+        if dataset == "owasp":
+            test_ids = {str(unit["test_id"]) for unit in units}
+            paths = {}
+            for path in Path(source["path"]).rglob("BenchmarkTest*.java"):
+                paths.setdefault(path.stem, []).append(path)
+            for test_id in sorted(test_ids):
+                candidates = paths.get(test_id, [])
+                if len(candidates) != 1:
+                    raise ExecutionError(f"missing or ambiguous source file: {test_id}")
+                required.append(candidates[0].relative_to(source["path"]).as_posix())
+        else:
+            required = sorted({interval["path"] for unit in units
+                               if unit["target_id"] == f"{slug}/{role}"
+                               for interval in unit["symbol_ranges"]})
+    repeats = []
+    for index in (1, 2):
+        scan_dir = root / f"A-{index}"
+        scan_options = {"build_command": source["build_command"]} if "build_command" in source else {}
+        if progress:
+            def scan_progress(event: dict[str, object]) -> None:
+                progress({**event, "variant": "A", "repetition": index})
+            scan_options["progress"] = scan_progress
+        scan_record = scan_source(Path(source["path"]), scan_dir, str(scan_config["codeql"]),
+                                  str(scan_config.get("resolved_suite", scan_config["suite"])),
+                                  **scan_options)
+        if required:
+            extraction = covered_files(scan_dir / "database", required)
+            (scan_dir / "extraction-coverage.json").write_text(
+                json.dumps(extraction, indent=2) + "\n", encoding="utf-8")
+            missing = [path for path, present in extraction.items() if not present]
+            if missing:
+                raise ExecutionError(f"missing extraction for {slug}/{role}: {', '.join(missing)}")
+        source_revision = str(source["revision"] or _git_revision(Path(source["path"])))
+        findings = normalize(scan_dir / "raw" / "results.sarif", source_revision,
+                             str(scan_config["query_pack"]), str(scan_config["suite"]))
+        findings = _selection(manifest, source, findings, units)
+        contexts = build_context(Path(source["path"]), findings)
+        if any(context.get("truncated") or context.get("missing_evidence") for context in contexts):
+            raise ExecutionError(f"incomplete source context: {slug}/{role}")
+        if dataset == "owasp":
+            matches = score(units, findings)["matches"]
+        else:
+            local_findings = [{**finding, "target_id": f"{slug}/{role}"} for finding in findings]
+            matches = score_cwe_bench(
+                [unit for unit in units if unit["target_id"] == f"{slug}/{role}"],
+                local_findings, require_pairs=False,
+            )["matches"]
+        findings_path = scan_dir / "normalized" / "findings.jsonl"
+        contexts_path = scan_dir / "context" / "contexts.jsonl"
+        write_findings(findings_path, findings)
+        write_context(contexts_path, contexts)
+        repeats.append({"findings": findings, "contexts": contexts, "matches": matches,
+                        "scan": scan_record,
+                        "findings_path": findings_path, "contexts_path": contexts_path})
+    baseline_gate = compare_deterministic_repetitions([
+        {"findings": item["findings"], "contexts": item["contexts"],
+         "matches": item["matches"]} for item in repeats
+    ])
+    return repeats, baseline_gate
+
+
+def checkpoint_baseline(
+    stages: StageStore, manifest: dict, source: dict, scan_config: dict, units: list[dict],
+    progress: Callable[[dict[str, object]], None] | None = None,
+) -> dict:
+    """Persist the baseline and its extraction evidence under the run identity."""
+    source_id = f"{source['slug']}/{source['role']}"
+    if not source.get("build_command") or scan_config.get("build_mode") != "manual":
+        raise ExecutionError("manual build registration is required for Colab")
+
+    def build(target: Path) -> dict:
+        repeats, gate = prepare_baseline(target, manifest, source, scan_config, units, progress)
+        first = repeats[0]
+        extraction_path = target / "A-1" / "extraction-coverage.json"
+        extraction = json.loads(extraction_path.read_text(encoding="utf-8"))
+        command_logs = sorted(target.glob("A-*/raw/commands.json"))
+        commands = [command for path in command_logs
+                    for command in json.loads(path.read_text(encoding="utf-8"))]
+        state = {
+            "status": "complete", "feasibility": True, "variants": ["A"],
+            "revision": source["revision"], "baseline_stability": gate,
+            "findings": len(first["findings"]), "contexts": len(first["contexts"]),
+            "covered_files": sum(extraction.values()), "required_files": len(extraction),
+            "findings_sha256": sha256(first["findings_path"]),
+            "contexts_sha256": sha256(first["contexts_path"]),
+            "logs": [path.relative_to(target).as_posix() for path in command_logs],
+        }
+        for key, stage in (("build_seconds", "database_create"), ("scan_seconds", "database_analyze")):
+            durations = [row["duration_seconds"] for row in commands if row.get("stage") == stage]
+            if durations:
+                state[key] = round(sum(durations), 3)
+        if source["dataset"] == "owasp":
+            state["covered_unit_ids"] = sorted(Path(path).stem for path in extraction)
+        return state
+
+    return stages.run("baseline", source_id, build)
+
+
+def lock_baseline(stages: StageStore, source_id: str) -> dict:
+    """Verify the frozen A evidence each time it is consumed by B/C."""
+    baseline = stages.read("baseline", source_id)
+    if not baseline or baseline.get("feasibility") is not True:
+        raise ExecutionError(f"feasibility has not passed: {source_id}")
+    root = stages.root / "baseline" / source_id / "A-1"
+    inputs = {
+        "findings_sha256": root / "normalized" / "findings.jsonl",
+        "contexts_sha256": root / "context" / "contexts.jsonl",
+    }
+    for key, path in inputs.items():
+        if not path.is_file() or sha256(path) != baseline.get(key):
+            raise ExecutionError(f"baseline {key} hash mismatch: {source_id}")
+    lock = {"revision": baseline["revision"], **{key: baseline[key] for key in inputs}}
+    frozen = stages.run("input-lock", source_id, lambda _: lock)
+    if frozen != lock:
+        raise ExecutionError(f"baseline differs from input lock: {source_id}")
+    return frozen
+
+
+def checkpoint_triage(
+    stages: StageStore, source_id: str, variant: str, repetition: int,
+    prompt: Path, inference: Path, contracts: dict[str, Path], dataset: str,
+    progress: Callable[[dict[str, int]], None] | None = None,
+) -> dict:
+    if variant not in {"B", "C"} or repetition not in (1, 2, 3):
+        raise ExecutionError("invalid triage variant or repetition")
+    frozen = lock_baseline(stages, source_id)
+    baseline = stages.root / "baseline" / source_id / "A-1"
+    findings = baseline / "normalized" / "findings.jsonl"
+    contexts = baseline / "context" / "contexts.jsonl"
+
+    def triage(target: Path) -> dict:
+        paired = target / "paired-manifest.json"
+        create_paired_manifest(findings, contexts, prompt, inference, paired,
+                               frozen["revision"], ["triage", "--variant", "B"])
+        result = run_paired(
+            findings, contexts, prompt, inference, target / "triage", variant,
+            paired_manifest_path=paired,
+            retrieval_contract_paths={int(cwe): path for cwe, path in contracts.items()}
+            if variant == "C" else None,
+            cohort_source_key=source_id if variant == "C" and dataset == "cwe-bench" else None,
+            progress=progress,
+        )
+        if result.get("status") != "completed":
+            raise ExecutionError(f"triage did not complete: {source_id}/{variant}-{repetition}")
+        rows = _jsonl(target / "triage" / "verdicts.jsonl")
+        expected = {row["id"] for row in _jsonl(findings)}
+        if len(rows) != len(expected) or {row["candidate_id"] for row in rows} != expected:
+            raise ExecutionError(f"triage verdicts do not cover frozen candidates: {source_id}")
+        return {"status": "complete", "variant": variant, "repetition": repetition,
+                "completed": len(rows), "total": len(expected),
+                "uncertain": sum(row["effective_verdict"] == "UNCERTAIN" for row in rows),
+                "errors": sum(bool(row.get("error")) for row in rows),
+                "retrieval_errors": sum(bool(row.get("retrieval_error")) for row in rows)}
+
+    return stages.run(f"{variant}-{repetition}", source_id, triage)
+
+
+def checkpoint_metrics(
+    stages: StageStore, dataset: str, units: list[dict], coverage_rows: list[dict], output: Path,
+) -> dict:
+    """Score the common eligible population using the registered repetitions."""
+    eligible = [row for row in coverage_rows if "ABC" in row["milestones"]]
+    if not eligible:
+        return {}
+    source_ids = {source["source_id"] for row in eligible for source in row["sources"]}
+    unit_ids = {row["unit_id"] for row in eligible}
+    if dataset == "owasp":
+        scored = [unit for unit in units if unit["test_id"] in unit_ids]
+    else:
+        scored = [{**unit, "pair_id": unit["target_id"].rsplit("/", 1)[0]}
+                  for unit in units if unit["target_id"] in source_ids]
+    findings = []
+    verdicts = {"B": {}, "C": {}}
+    for source_id in sorted(source_ids):
+        baseline = stages.root / "baseline" / source_id / "A-1/normalized/findings.jsonl"
+        rows = _jsonl(baseline)
+        if dataset == "owasp":
+            rows = [row for row in rows if (row.get("test_id") or Path(row["path"]).stem) in unit_ids]
+        ids = {row["id"] for row in rows}
+        for row in rows:
+            qualified = {**row, "id": f"{source_id}/{row['id']}"}
+            if dataset == "cwe-bench":
+                qualified["target_id"] = source_id
+            findings.append(qualified)
+        for variant in ("B", "C"):
+            repetitions = [stages.root / f"{variant}-{index}" / source_id / "triage"
+                           for index in (1, 2, 3)]
+            aggregate = output / "stability" / source_id / variant
+            aggregate_triage_runs(repetitions, aggregate)
+            verdicts[variant].update({f"{source_id}/{row['candidate_id']}": row
+                                      for row in _jsonl(aggregate / "verdicts.jsonl")
+                                      if row["candidate_id"] in ids})
+    metrics = evaluate_variants(dataset, scored, findings, verdicts["B"], verdicts["C"])
+    with (output / "metrics.json").open("x", encoding="utf-8") as stream:
+        json.dump(metrics, stream, indent=2)
+        stream.write("\n")
+    write_score_artifacts(output, dataset, metrics, verdicts)
+    return metrics
+
+
 def _execute_sources(
     run: Path, manifest: dict[str, object], sources: list[dict[str, object]],
     source_root: Path, scan_config: dict[str, object], inference_config_path: Path,
     prompt_path: Path, retrieval_contracts: dict[str, Path],
     cwe_units: list[dict[str, object]],
+    progress: Callable[[dict[str, object]], None] | None = None,
 ) -> dict[str, object]:
     collected = {name: {"findings": [], "B": {}, "C": {}, "units": [], "usage": {},
                         "retrieval": {}, "scan_seconds": 0.0}
@@ -168,42 +398,25 @@ def _execute_sources(
             labels = [row for row in labels if row["test_id"] in selected]
         collected["owasp"]["units"] = labels
     collected["cwe-bench"]["units"] = cwe_units
-    for source in sources:
+    for source_index, source in enumerate(sources, start=1):
         dataset = str(source["dataset"])
         slug = str(source["slug"])
         role = str(source["role"])
+        source_id = f"{slug}/{role}"
+        if progress:
+            progress({"stage": "source", "status": "running", "source_id": source_id,
+                      "completed": source_index - 1, "total": len(sources)})
         root = run / "sources" / dataset / slug / role
         root.mkdir(parents=True)
-        repeats = []
-        for index in (1, 2):
-            scan_dir = root / f"A-{index}"
-            scan_record = scan_source(Path(source["path"]), scan_dir, str(scan_config["codeql"]), str(scan_config["suite"]))
-            source_revision = str(source["revision"] or _git_revision(Path(source["path"])))
-            findings = normalize(scan_dir / "raw" / "results.sarif", source_revision,
-                                 str(scan_config["query_pack"]), str(scan_config["suite"]))
-            findings = _selection(manifest, source, findings, collected[dataset]["units"])
-            contexts = build_context(Path(source["path"]), findings)
-            if any(context.get("truncated") or context.get("missing_evidence") for context in contexts):
-                raise ExecutionError(f"incomplete source context: {slug}/{role}")
-            if dataset == "owasp":
-                matches = score(collected[dataset]["units"], findings)["matches"]
-            else:
-                local_findings = [{**finding, "target_id": f"{slug}/{role}"} for finding in findings]
-                matches = score_cwe_bench(
-                    [unit for unit in cwe_units if unit["target_id"] == f"{slug}/{role}"],
-                    local_findings, require_pairs=False,
-                )["matches"]
-            findings_path = scan_dir / "normalized" / "findings.jsonl"
-            contexts_path = scan_dir / "context" / "contexts.jsonl"
-            write_findings(findings_path, findings)
-            write_context(contexts_path, contexts)
-            repeats.append({"findings": findings, "contexts": contexts, "matches": matches,
-                            "scan": scan_record,
-                            "findings_path": findings_path, "contexts_path": contexts_path})
-        baseline_gate = compare_deterministic_repetitions([
-            {"findings": item["findings"], "contexts": item["contexts"],
-             "matches": item["matches"]} for item in repeats
-        ])
+        def source_progress(event: dict[str, object]) -> None:
+            if progress:
+                progress({**event, "source_id": source_id,
+                          "completed": source_index - 1, "total": len(sources)})
+
+        repeats, baseline_gate = prepare_baseline(
+            root, manifest, source, scan_config, collected[dataset]["units"],
+            source_progress if progress else None,
+        )
         first = repeats[0]
         paired_path = root / "paired-manifest.json"
         create_paired_manifest(first["findings_path"], first["contexts_path"], prompt_path,
@@ -218,10 +431,26 @@ def _execute_sources(
             variant_runs = []
             for index in (1, 2, 3):
                 triage_dir = root / f"{variant}-{index}"
+                if progress:
+                    progress({"stage": "triage", "status": "running", "source_id": source_id,
+                              "variant": variant, "repetition": index,
+                              "completed": 0, "total": len(first["findings"])})
+                    def triage_progress(event: dict[str, int]) -> None:
+                        progress({**event, "stage": "triage", "status": "running",
+                                  "source_id": source_id, "variant": variant, "repetition": index})
+
                 run_paired(first["findings_path"], first["contexts_path"], prompt_path,
                            inference_config_path, triage_dir, variant,
                            paired_manifest_path=paired_path, retrieval_contract_paths=contracts,
-                           cohort_source_key=f"{slug}/{role}" if variant == "C" and dataset == "cwe-bench" else None)
+                           cohort_source_key=f"{slug}/{role}" if variant == "C" and dataset == "cwe-bench" else None,
+                           progress=triage_progress if progress else None)
+                if progress:
+                    rows = _jsonl(triage_dir / "verdicts.jsonl")
+                    progress({"stage": "triage", "status": "complete", "source_id": source_id,
+                              "variant": variant, "repetition": index,
+                              "completed": len(rows), "total": len(first["findings"]),
+                              "uncertain": sum(row.get("effective_verdict") == "UNCERTAIN" for row in rows),
+                              "errors": sum(bool(row.get("error")) for row in rows)})
                 variant_runs.append(triage_dir)
             aggregate_dir = root / f"{variant}-aggregate"
             stability[variant] = aggregate_triage_runs(variant_runs, aggregate_dir)
@@ -256,6 +485,10 @@ def _execute_sources(
                                                     for variant in ("B", "C")},
                                "triage_repetitions": {variant: [str(root / f"{variant}-{index}") for index in (1, 2, 3)]
                                                      for variant in ("B", "C")}})
+        if progress:
+            progress({"stage": "source", "status": "complete", "source_id": source_id,
+                      "completed": source_index, "total": len(sources),
+                      "findings": len(first["findings"]), "contexts": len(first["contexts"])})
     return {"sources": source_records, "collected": collected}
 
 
